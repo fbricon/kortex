@@ -1,0 +1,27 @@
+{
+  "name": "vscode",
+  "displayName": "Visual Studio Code",
+  "description": "Grants Visual Studio Code the filesystem access its remote server needs inside Kaiden sandboxes.",
+  "version": "0.6.0-next",
+  "publisher": "kaiden",
+  "license": "Apache-2.0",
+  "engines": {
+    "kaiden": "^0.0.1"
+  },
+  "extensionDependencies": [
+    "kaiden.ade-support"
+  ],
+  "main": "./dist/extension.js",
+  "source": "./src/extension.ts",
+  "scripts": {
+    "build": "vite build",
+    "test": "vitest run --coverage",
+    "test:watch": "vitest watch --coverage",
+    "watch": "vite build --watch"
+  },
+  "devDependencies": {
+    "@openkaiden/api": "workspace:*",
+    "vite": "^7.1.2",
+    "vitest": "^4.0.10"
+  }
+}
