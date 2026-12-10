@@ -1,0 +1,27 @@
+{
+  "name": "ade-support",
+  "displayName": "Generic ADE Support",
+  "description": "Grants the filesystem access agentic development environments need inside Kaiden sandboxes.",
+  "version": "0.6.0-next",
+  "publisher": "kaiden",
+  "license": "Apache-2.0",
+  "engines": {
+    "kaiden": "^0.0.1"
+  },
+  "extensionDependencies": [
+    "kaiden.ssh-host-support"
+  ],
+  "main": "./dist/extension.js",
+  "source": "./src/extension.ts",
+  "scripts": {
+    "build": "vite build",
+    "test": "vitest run --coverage",
+    "test:watch": "vitest watch --coverage",
+    "watch": "vite build --watch"
+  },
+  "devDependencies": {
+    "@openkaiden/api": "workspace:*",
+    "vite": "^7.1.2",
+    "vitest": "^4.0.10"
+  }
+}
