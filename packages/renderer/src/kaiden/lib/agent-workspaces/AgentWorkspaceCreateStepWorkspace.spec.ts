@@ -21,6 +21,8 @@ import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeEach, expect, test, vi } from 'vitest';
 
+import { remoteAccessAvailable } from '/@/kaiden/stores/remote-access';
+
 import AgentWorkspaceCreateStepWorkspace from './AgentWorkspaceCreateStepWorkspace.svelte';
 
 const defaultProps = {
@@ -36,6 +38,7 @@ const defaultProps = {
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.resetAllMocks();
+  remoteAccessAvailable.set(false);
 });
 
 test('Expect step heading is displayed', () => {
@@ -273,4 +276,32 @@ test('hides name error when errors is empty', () => {
   render(AgentWorkspaceCreateStepWorkspace, { ...defaultProps, errors: {} });
 
   expect(screen.queryByText(/workspace with this name already exists/)).not.toBeInTheDocument();
+});
+
+test('renders no remote access checkbox when no remote-access provider is available', () => {
+  render(AgentWorkspaceCreateStepWorkspace, defaultProps);
+
+  expect(screen.queryByRole('checkbox', { name: 'Enable remote access' })).not.toBeInTheDocument();
+});
+
+test('renders one unchecked remote access checkbox when a provider is available', () => {
+  remoteAccessAvailable.set(true);
+
+  render(AgentWorkspaceCreateStepWorkspace, defaultProps);
+
+  expect(screen.getByRole('checkbox', { name: 'Enable remote access' })).not.toBeChecked();
+  expect(screen.getByText(/Writes an SSH host entry for this sandbox/)).toBeInTheDocument();
+});
+
+test('reflects the remoteAccess prop and toggles it when clicked', async () => {
+  remoteAccessAvailable.set(true);
+
+  render(AgentWorkspaceCreateStepWorkspace, { ...defaultProps, remoteAccess: true });
+
+  const checkbox = screen.getByRole('checkbox', { name: 'Enable remote access' });
+  expect(checkbox).toBeChecked();
+
+  await fireEvent.click(checkbox);
+
+  expect(checkbox).not.toBeChecked();
 });

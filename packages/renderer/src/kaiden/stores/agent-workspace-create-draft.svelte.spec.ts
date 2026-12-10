@@ -85,6 +85,10 @@ describe('wizard.draft initial state', () => {
     expect(wizard.draft.selectedNetwork).toBe('registries');
   });
 
+  test('should start without remote access', () => {
+    expect(wizard.draft.remoteAccess).toBe(false);
+  });
+
   test('should start with empty selection arrays', () => {
     expect(wizard.draft.selectedSkillIds).toEqual([]);
     expect(wizard.draft.selectedMcpIds).toEqual([]);
@@ -229,6 +233,7 @@ describe('resetDraft', () => {
     wizard.draft.selectedAgent = 'claude';
     wizard.draft.initialized = true;
     wizard.draft.selectedSkillIds = ['skill-1', 'skill-2'];
+    wizard.draft.remoteAccess = true;
 
     resetDraft();
 
@@ -238,6 +243,7 @@ describe('resetDraft', () => {
     expect(wizard.draft.selectedAgent).toBe('opencode');
     expect(wizard.draft.initialized).toBe(false);
     expect(wizard.draft.selectedSkillIds).toEqual([]);
+    expect(wizard.draft.remoteAccess).toBe(false);
   });
 });
 

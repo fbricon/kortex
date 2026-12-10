@@ -31,6 +31,7 @@ import * as modelsStore from '/@/kaiden/stores/models';
 import * as openshellGatewaysStore from '/@/kaiden/stores/openshell-gateways';
 import * as openshellSandboxesStore from '/@/kaiden/stores/openshell-sandboxes';
 import * as ragStore from '/@/kaiden/stores/rag-environments';
+import { remoteAccessAvailable } from '/@/kaiden/stores/remote-access';
 import * as secretVaultStore from '/@/kaiden/stores/secret-vault';
 import * as skillsStore from '/@/kaiden/stores/skills';
 import * as workspaceProjectsStore from '/@/kaiden/stores/workspace-projects';
@@ -192,6 +193,7 @@ beforeEach(() => {
   vi.mocked(window.checkAgentWorkspaceGlobalConfigExists).mockResolvedValue(false);
   vi.mocked(window.createAgentWorkspace).mockResolvedValue({ id: 'ws-1' });
   vi.mocked(window.showMessageBox).mockResolvedValue({ response: 0 });
+  remoteAccessAvailable.set(false);
   resetDraft();
 });
 
@@ -2447,4 +2449,37 @@ describe('project filesystem mapping', () => {
 
     expect(wizard.draft.selectedFileAccess).toBe('workspace');
   });
+});
+
+test('Expect no remote access checkbox without a remote-access provider', () => {
+  render(AgentWorkspaceCreate);
+
+  expect(screen.queryByRole('checkbox', { name: 'Enable remote access' })).not.toBeInTheDocument();
+});
+
+test('Expect remote access unchecked by default and not requested on the use-all-defaults path', async () => {
+  remoteAccessAvailable.set(true);
+  render(AgentWorkspaceCreate);
+
+  expect(screen.getByRole('checkbox', { name: 'Enable remote access' })).not.toBeChecked();
+
+  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
+    target: { value: '/home/user/my-repo' },
+  });
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
+
+  expect(window.createAgentWorkspace).toHaveBeenCalledWith(expect.objectContaining({ remoteAccess: undefined }));
+});
+
+test('Expect remote access carried into the create request when ticked', async () => {
+  remoteAccessAvailable.set(true);
+  render(AgentWorkspaceCreate);
+
+  await fireEvent.click(screen.getByRole('checkbox', { name: 'Enable remote access' }));
+  await fireEvent.input(screen.getByPlaceholderText('/path/to/project'), {
+    target: { value: '/home/user/my-repo' },
+  });
+  await fireEvent.click(screen.getByRole('button', { name: 'Use all defaults and create sandbox' }));
+
+  expect(window.createAgentWorkspace).toHaveBeenCalledWith(expect.objectContaining({ remoteAccess: true }));
 });
