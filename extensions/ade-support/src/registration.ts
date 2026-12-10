@@ -16,7 +16,8 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import type { Disposable } from '@openkaiden/api';
+import type { Disposable, SandboxPolicyContribution } from '@openkaiden/api';
+import { sandboxPolicy } from '@openkaiden/api';
 
 /**
  * Pseudo-terminals an ADE allocates inside the sandbox: `/dev/pts` holds the
@@ -29,24 +30,21 @@ import type { Disposable } from '@openkaiden/api';
  */
 export const READ_WRITE_PATHS: readonly string[] = ['/dev/pts'];
 
+/** Contributor id, prefixed with the extension id as Kaiden requires. */
+export const CONTRIBUTOR_ID = 'kaiden.ade-support.pty';
+
 /**
  * The one place where this extension is exposed to Kaiden core.
  *
- * `@openkaiden/api` has no `sandboxPolicy` namespace yet, so nothing is
- * registered. Wiring it later is a single change here:
- *
- * ```ts
- * return [
- *   sandboxPolicy.registerContributor({
- *     id: 'kaiden.ade-support',
- *     contribute: () => ({ filesystem: { readWrite: READ_WRITE_PATHS } }),
- *   }),
- * ];
- * ```
- *
- * Nothing else in the extension knows about core, and removing this line
- * removes the grant entirely (R17).
+ * It contributes the grant and nothing else: no connection, no SSH
+ * configuration and no UI of its own (R17). Removing this call removes the
+ * grant entirely.
  */
 export function registerSandboxPolicy(): Disposable[] {
-  return [];
+  return [
+    sandboxPolicy.registerContributor({
+      id: CONTRIBUTOR_ID,
+      contribute: (): SandboxPolicyContribution => ({ filesystem: { readWrite: READ_WRITE_PATHS } }),
+    }),
+  ];
 }
