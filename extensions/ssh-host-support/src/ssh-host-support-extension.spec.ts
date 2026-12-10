@@ -16,83 +16,50 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import { beforeEach, expect, test } from 'vitest';
+import assert from 'node:assert';
 
-import type { ConfigFileSystem } from './config-file-system';
-import { renderHostBlock, WORKSPACE } from './host-block';
+import type { Disposable } from '@openkaiden/api';
+import { beforeEach, expect, test, vi } from 'vitest';
+
+import { registerRemoteAccess } from './registration';
+import { SshConfigStore } from './ssh-config-store';
 import { SshHostSupportExtension } from './ssh-host-support-extension';
 
 const STORAGE = '/home/user/.local/share/kaiden/ssh-host-support';
 const MANAGED_CONFIG = `${STORAGE}/ssh_config`;
-const USER_CONFIG = '/home/user/.ssh/config';
-const EXECUTABLE = '/opt/kaiden/openshell';
 
-/** Stands in for the filesystem: tests never read or write the real home directory. */
-class InMemoryConfigFileSystem implements ConfigFileSystem {
-  readonly files = new Map<string, string>();
-  failingPath: string | undefined;
+vi.mock(import('./registration'));
 
-  async read(path: string): Promise<string | undefined> {
-    if (path === this.failingPath) {
-      throw new Error(`EACCES: permission denied, open '${path}'`);
-    }
-    return this.files.get(path);
-  }
-
-  async write(path: string, contents: string): Promise<void> {
-    this.files.set(path, contents);
-  }
-}
-
-let files: InMemoryConfigFileSystem;
-let subscriptions: { dispose(): void }[];
-
-beforeEach(() => {
-  files = new InMemoryConfigFileSystem();
-  subscriptions = [];
-});
+let subscriptions: Disposable[];
 
 function extension(): SshHostSupportExtension {
-  return new SshHostSupportExtension({ storagePath: STORAGE, subscriptions }, files);
+  return new SshHostSupportExtension({ storagePath: STORAGE, subscriptions });
 }
 
-test('registers no remote access connection until the API namespace lands', async () => {
-  await extension().init();
-
-  expect(subscriptions).toStrictEqual([]);
+beforeEach(() => {
+  vi.resetAllMocks();
+  subscriptions = [];
+  vi.mocked(registerRemoteAccess).mockResolvedValue([]);
 });
 
-test('writes nothing on activation when no entry exists', async () => {
+test('registers remote access for the managed configuration on activation', async () => {
   await extension().init();
 
-  expect(files.files.size).toBe(0);
+  const options = vi.mocked(registerRemoteAccess).mock.calls[0]?.[0];
+  assert(options);
+  expect(options.store).toBeInstanceOf(SshConfigStore);
+  expect(options.store.managedConfigPath).toBe(MANAGED_CONFIG);
 });
 
-test('adopts the entries written by an earlier build and leaves the user configuration alone', async () => {
-  const legacy = renderHostBlock({
-    gateway: 'kaiden-local',
-    workspace: WORKSPACE,
-    sandbox: 'my-sandbox',
-    executable: EXECUTABLE,
-  }).replace(/^Host .*$/m, 'Host openshell-my-sandbox.default.kaiden-local');
-  files.files.set(MANAGED_CONFIG, `Include "${USER_CONFIG}"\n\n${legacy}\n`);
+test('keeps what the registration returns for deactivation', async () => {
+  const disposable: Disposable = { dispose: vi.fn() };
+  vi.mocked(registerRemoteAccess).mockResolvedValue([disposable]);
 
   await extension().init();
 
-  const adopted = renderHostBlock({
-    gateway: 'kaiden-local',
-    workspace: WORKSPACE,
-    sandbox: 'my-sandbox',
-    executable: EXECUTABLE,
-  });
-  expect(files.files.get(MANAGED_CONFIG)).toBe(`Include "${USER_CONFIG}"\n\n${adopted}\n`);
-  expect(files.files.has(USER_CONFIG)).toBe(false);
-});
-
-test('stays activated, and keeps the entries, when the managed configuration cannot be read', async () => {
-  files.failingPath = MANAGED_CONFIG;
-
-  await expect(extension().init()).resolves.toBeUndefined();
-
-  expect(subscriptions).toStrictEqual([]);
+  expect(subscriptions).toStrictEqual([disposable]);
+  for (const subscription of subscriptions) {
+    subscription.dispose();
+  }
+  expect(disposable.dispose).toHaveBeenCalled();
 });

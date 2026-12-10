@@ -19,7 +19,6 @@
 import type { Disposable } from '@openkaiden/api';
 
 import type { ConfigFileSystem } from './config-file-system';
-import { SshHostEngine } from './engine';
 import { NodeConfigFileSystem } from './node-config-file-system';
 import { sshConfigPaths } from './paths';
 import { registerRemoteAccess } from './registration';
@@ -34,7 +33,7 @@ export interface SshHostSupportExtensionOptions {
 }
 
 /**
- * The extension itself: it owns the engine and hands it to core.
+ * The extension itself: it owns the managed configuration and hands it to core.
  *
  * Every core interaction goes through `registerRemoteAccess`, so this class
  * needs no knowledge of the API that exposes remote access.
@@ -47,22 +46,10 @@ export class SshHostSupportExtension {
 
   async init(): Promise<void> {
     const store = new SshConfigStore(sshConfigPaths(this.options.storagePath), this.files);
-    // The OpenShell CLI is injected once Kaiden reports where it comes from:
-    // until then entries keep the executable they were written with, and
-    // registration is not offered.
-    const engine = new SshHostEngine(store, undefined);
-    this.options.subscriptions.push(...registerRemoteAccess(engine));
-
-    // R10, R16: adopt entries written by earlier builds and rewrite the
-    // outdated ones. Activation never registers an existing sandbox and never
-    // removes an entry, because no gateway or sandbox list is trustworthy yet.
-    try {
-      const rewritten = await engine.adopt();
-      if (rewritten > 0) {
-        console.debug(`[ssh-host-support] adopted ${rewritten} SSH host entries in ${store.managedConfigPath}`);
-      }
-    } catch (err: unknown) {
-      console.warn(`[ssh-host-support] failed to adopt the SSH configuration in ${store.managedConfigPath}:`, err);
-    }
+    // R10, R16: registering the connection also adopts the entries written by
+    // earlier builds, rewrites the outdated ones and reconciles them against
+    // the gateways and sandboxes Kaiden knows. Activation never registers an
+    // existing sandbox; with no gateway read, no entry is removed.
+    this.options.subscriptions.push(...(await registerRemoteAccess({ store })));
   }
 }

@@ -16,25 +16,91 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import type { Disposable } from '@openkaiden/api';
+import type { CliToolInfo, Disposable } from '@openkaiden/api';
+import { cli, openshell, remoteAccess, window } from '@openkaiden/api';
 
-import type { SshHostEngine } from './engine';
+import { type ProxyExecutableResolver, SshHostConnection } from './connection';
+import type { FailureReporter } from './failure';
+import { describeError } from './failure';
+import { type SshHostEvents, SshHostLifecycle } from './lifecycle';
+import type { ProxyExecutableSource } from './proxy-executable';
+import type { SshConfigStore } from './ssh-config-store';
+
+/** Id of the OpenShell CLI tool Kaiden publishes, which writes every entry. */
+export const OPEN_SHELL_CLI_ID = 'openshell';
+
+/**
+ * The OpenShell CLI as Kaiden resolves it, or `undefined` when there is none.
+ *
+ * A CLI found on `PATH` stays a bare `openshell` in the entry, so it keeps
+ * following the user's `PATH`; every other source is frozen as an absolute
+ * path (R9).
+ */
+export function openshellExecutable(): ProxyExecutableSource | undefined {
+  const tool: CliToolInfo | undefined = cli.getCliTool(OPEN_SHELL_CLI_ID);
+  if (tool?.path === undefined) {
+    return undefined;
+  }
+  return { path: tool.path, fromPath: tool.installationSource === 'path' };
+}
+
+/** Kaiden's sandbox, gateway and CLI operations, as the lifecycle consumes them. */
+export function openshellEvents(): SshHostEvents {
+  return {
+    gateways: () => openshell.getGateways(),
+    onDidChangeGateways: openshell.onDidChangeGateways,
+    onDidUpdateSandboxes: openshell.onDidUpdateSandboxes,
+    onDidDeleteSandbox: openshell.onDidDeleteSandbox,
+    onDidChangeCli: cli.onDidChange,
+  };
+}
+
+/** Shows a report as an error notification without ever rejecting. */
+export const notifyFailure: FailureReporter = async message => {
+  try {
+    await window.showErrorMessage(message);
+  } catch (err: unknown) {
+    console.warn(`[ssh-host-support] failed to report: ${message}`, err);
+  }
+};
+
+/** What the extension lets the caller override, for tests and for reuse. */
+export interface RemoteAccessOptions {
+  /** Store holding the managed configuration the connection writes. */
+  readonly store: SshConfigStore;
+  /** Resolves the executable of each entry. Defaults to `openshellExecutable`. */
+  readonly resolveCli?: ProxyExecutableResolver;
+  /** Reports a failure to the user. Defaults to `notifyFailure`. */
+  readonly reportFailure?: FailureReporter;
+  /** Sandbox, gateway and CLI events. Defaults to `openshellEvents`. */
+  readonly events?: SshHostEvents;
+}
 
 /**
  * The one place where the SSH host engine is exposed to Kaiden core.
  *
- * `@openkaiden/api` has no `remoteAccess` namespace yet, so nothing is
- * registered and this extension only keeps the SSH configuration it owns
- * consistent. The engine already answers with the contract's operations, so
- * wiring it later is a single change here:
- *
- * ```ts
- * return [remoteAccess.registerConnection(connectionOf(engine))];
- * ```
- *
- * Nothing else in the extension knows about core, and removing this line
- * removes remote access entirely (R1, R9).
+ * It registers the connection Kaiden's details operate and starts the lifecycle
+ * that keeps the managed entries in sync, then returns what core disposes on
+ * deactivation. A failed registration is reported and does not abort the
+ * lifecycle: the entries this build already owns still need to be adopted and
+ * cleaned up (R10, R16).
  */
-export function registerRemoteAccess(_engine: SshHostEngine): Disposable[] {
-  return [];
+export async function registerRemoteAccess(options: RemoteAccessOptions): Promise<Disposable[]> {
+  const resolveCli = options.resolveCli ?? openshellExecutable;
+  const reportFailure = options.reportFailure ?? notifyFailure;
+
+  const connection = new SshHostConnection(options.store, resolveCli, reportFailure);
+  const lifecycle = new SshHostLifecycle(options.store, resolveCli, reportFailure, options.events ?? openshellEvents());
+
+  const disposables: Disposable[] = [lifecycle];
+  try {
+    disposables.push(remoteAccess.registerConnection(connection));
+  } catch (err: unknown) {
+    await reportFailure(
+      `[ssh-host-support] failed to register the remote access connection "${connection.id}": ${describeError(err)}`,
+    );
+  }
+
+  await lifecycle.start();
+  return disposables;
 }
