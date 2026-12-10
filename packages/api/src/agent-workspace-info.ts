@@ -83,4 +83,9 @@ export interface AgentWorkspaceCreateOptions {
    * Defaults to no extra addon images.
    */
   addonImages?: string[];
+  /**
+   * Whether the sandbox is created with remote access.
+   * Defaults to `false`.
+   */
+  remoteAccess?: boolean;
 }

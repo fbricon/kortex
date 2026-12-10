@@ -5070,7 +5070,7 @@ declare module '@openkaiden/api' {
     export function setValue(key: string, value: any, scope?: 'onboarding' | 'DockerCompatibility'): void;
   }
 
-  export type CliToolInstallationSource = 'extension' | 'external';
+  export type CliToolInstallationSource = 'extension' | 'external' | 'path';
 
   /**
    * Options to create new CliTool instance and register it in Kaiden
@@ -5097,6 +5097,7 @@ declare module '@openkaiden/api' {
      * How the cli tool has been installed
      * - external: it has been installed by the user externally from podman desktop. Its update process is disable.
      * - extension: it has been installed by podman desktop extension. It can be updated
+     * - path: the tool was found in the `PATH`
      */
     installationSource?: CliToolInstallationSource;
   }
@@ -5153,6 +5154,10 @@ declare module '@openkaiden/api' {
     images: ProviderImages;
     version?: string;
     path?: string;
+    /**
+     * How the binary was found. Defaults to `undefined` when the tool reports no source.
+     */
+    installationSource?: CliToolInstallationSource;
     extensionInfo: {
       id: string;
       label: string;
@@ -5654,6 +5659,92 @@ declare module '@openkaiden/api' {
 
   export type OpenShellGatewayDidStopEvent = OpenShellGatewayLifecycleEvent;
 
+  /** Names of the sandboxes Kaiden could read on one gateway after a successful read. */
+  export interface SandboxListUpdateEvent {
+    /** Gateway name, as accepted by `--gateway-name`. */
+    readonly gatewayId: string;
+    /** Names of the sandboxes Kaiden could read on that gateway. */
+    readonly names: ReadonlyArray<string>;
+  }
+
+  /** A sandbox that Kaiden deletes, or that disappears from a successful read. */
+  export interface SandboxLifecycleEvent {
+    /** Gateway name, as accepted by `--gateway-name`. */
+    readonly gatewayId: string;
+    /** Sandbox name, as accepted by `--name`. */
+    readonly sandboxName: string;
+  }
+
+  /**
+   * A way into a sandbox provided by an extension for remote access.
+   * Core owns the UI; the connection owns the state and performs the operations.
+   */
+  export interface RemoteAccessConnection {
+    /** Unique connection id, prefixed with the id of the registering extension. */
+    readonly id: string;
+    /** Whether the connection can act right now, for example when its CLI is resolvable. Gates enabling only. */
+    available(): boolean;
+    /** Reads the state shown in the sandbox details. Rejects when remote access is configured but cannot be trusted. */
+    getState(context: SandboxRemoteAccessContext): Promise<RemoteAccessState>;
+    /** Writes or repairs remote access for the sandbox. Idempotent; never restarts, recreates or modifies the sandbox. */
+    enable(context: SandboxRemoteAccessContext): Promise<void>;
+    /** Removes remote access for the sandbox. Never restarts, recreates or modifies the sandbox. */
+    disable(context: SandboxRemoteAccessContext): Promise<void>;
+  }
+
+  /** State of remote access for one sandbox, as shown in the sandbox details. */
+  export interface RemoteAccessState {
+    /** Whether remote access is currently enabled for the sandbox. */
+    readonly enabled: boolean;
+    /** Opaque text shown in the sandbox details, not interpreted by core. Defaults to `undefined`. */
+    readonly connectionString?: string;
+  }
+
+  /** Identifies one sandbox on one OpenShell gateway. */
+  export interface SandboxRemoteAccessContext {
+    /** Gateway name, as accepted by `--gateway-name`. */
+    readonly gatewayId: string;
+    /** OpenShell workspace scope, as accepted by `--workspace`. */
+    readonly workspaceScope: string;
+    /** Sandbox name, as accepted by `--name`. */
+    readonly sandboxName: string;
+  }
+
+  /**
+   * Filesystem access processes inside a sandbox need for the tools of an extension.
+   * Core merges every active contribution and is the only one applying it.
+   */
+  export interface SandboxPolicyContributor {
+    /** Unique contributor id, prefixed with the id of the registering extension. */
+    readonly id: string;
+    /** Sandbox policy this extension needs. Called once per create enabling remote access; may return `undefined`. */
+    contribute(context: SandboxRemoteAccessContext): SandboxPolicyContribution | undefined;
+  }
+
+  /** Sandbox policy declared by an extension for sandboxes created with remote access. */
+  export interface SandboxPolicyContribution {
+    /** Filesystem access processes inside the sandbox need. Defaults to `undefined`: no requirement. */
+    readonly filesystem?: SandboxFilesystemContribution;
+  }
+
+  /** Paths processes inside the sandbox must be able to read or write. */
+  export interface SandboxFilesystemContribution {
+    /** Absolute paths processes inside the sandbox must be able to read. Defaults to an empty list. */
+    readonly readOnly?: ReadonlyArray<string>;
+    /** Absolute paths processes inside the sandbox must be able to write. Defaults to an empty list. */
+    readonly readWrite?: ReadonlyArray<string>;
+  }
+
+  export namespace remoteAccess {
+    /** Advertises `remote-access` for the calling extension. The connection id must be unique and prefixed with the extension id. */
+    export function registerConnection(connection: RemoteAccessConnection): Disposable;
+  }
+
+  export namespace sandboxPolicy {
+    /** Advertises `sandbox-policy-contributor` for the calling extension. The contributor id must be unique and prefixed with the extension id. */
+    export function registerContributor(contributor: SandboxPolicyContributor): Disposable;
+  }
+
   export interface OpenShellSandboxInfo {
     readonly id: string;
     readonly name: string;
@@ -5719,6 +5810,14 @@ declare module '@openkaiden/api' {
 
   export namespace openshell {
     export function registerGateway(gateway: OpenShellGateway): Disposable;
+    /** Resolves with the latest gateway names once a read has succeeded, and rejects while none ever has. */
+    export function getGateways(): Promise<ReadonlyArray<string>>;
+    /** Fires whenever the set of gateways changes. Never fires with a reduced set because a refresh failed. */
+    export const onDidChangeGateways: Event<ReadonlyArray<string>>;
+    /** Fires per gateway after every successful sandbox read, including the first, with the whole set of names. */
+    export const onDidUpdateSandboxes: Event<SandboxListUpdateEvent>;
+    /** Fires when Kaiden deletes a sandbox, or when a name from a successful read is absent from the next one. */
+    export const onDidDeleteSandbox: Event<SandboxLifecycleEvent>;
     export const onDidRegisterGateway: Event<OpenShellGateway>;
     export const onDidUnregisterGateway: Event<OpenShellGateway>;
     export const onDidUpdateGateway: Event<OpenShellGateway>;
