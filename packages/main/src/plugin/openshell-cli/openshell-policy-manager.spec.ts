@@ -78,6 +78,35 @@ test('preserves existing policy and applies structured network and model rules o
   );
 });
 
+test('adds the given filesystem paths to the ones the sandbox already has', async () => {
+  getConfig.mockResolvedValue({
+    policy: { version: 1, filesystem: { includeWorkdir: true, readOnly: ['/default-ro'], readWrite: ['/default-rw'] } },
+  });
+
+  await manager.updatePolicy(
+    'my-sandbox',
+    { filesystem: { readOnly: ['/dev/pts'], readWrite: ['/default-ro'] } },
+    'my-gateway',
+  );
+
+  expect(setPolicy).toHaveBeenCalledWith(
+    'my-sandbox',
+    expect.objectContaining({
+      // read-write wins over a read-only grant, and the defaults are kept
+      filesystem: { includeWorkdir: true, readOnly: ['/dev/pts'], readWrite: ['/default-rw', '/default-ro'] },
+    }),
+  );
+});
+
+test('keeps the current filesystem policy when the update has none', async () => {
+  const filesystem = { includeWorkdir: false, readOnly: ['/default-ro'], readWrite: ['/default-rw'] };
+  getConfig.mockResolvedValue({ policy: { version: 1, filesystem } });
+
+  await manager.updatePolicy('my-sandbox', policy, 'my-gateway');
+
+  expect(setPolicy).toHaveBeenCalledWith('my-sandbox', expect.objectContaining({ filesystem }));
+});
+
 test('waits for the submitted revision to load', async () => {
   getSandboxPolicyStatus.mockResolvedValueOnce({ revision: { status: PolicyStatus.PENDING } });
 

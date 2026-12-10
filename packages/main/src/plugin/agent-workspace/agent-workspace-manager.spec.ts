@@ -23,7 +23,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import type { ExecInteractiveSession, OpenShellClient } from '@ai-openshell/sdk';
-import type { Agent, AgentWorkspaceConfiguration } from '@openkaiden/api';
+import type { Agent, AgentWorkspaceConfiguration, RemoteAccessConnection } from '@openkaiden/api';
 import { Terminal as HeadlessTerminal } from '@xterm/headless';
 import type { IpcMainInvokeEvent, WebContents } from 'electron';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -39,7 +39,11 @@ import { OpenshellNetworkPolicy } from '/@/plugin/openshell-cli/openshell-networ
 import { OpenshellPolicyManager } from '/@/plugin/openshell-cli/openshell-policy-manager.js';
 import type { OpenshellSdkClientManager } from '/@/plugin/openshell-cli/openshell-sdk-client-manager.js';
 import { OpenshellSdkFileTransfer } from '/@/plugin/openshell-cli/openshell-sdk-file-transfer.js';
+import { OpenshellWorkspaceDefaults } from '/@/plugin/openshell-cli/openshell-workspace-defaults.js';
+import type { SandboxLifecycleService } from '/@/plugin/openshell-cli/sandbox-lifecycle-service.js';
 import type { ProviderRegistry } from '/@/plugin/provider-registry.js';
+import type { RemoteAccessConnectionRegistry } from '/@/plugin/remote-access/remote-access-connection-registry.js';
+import type { SandboxPolicyContributorRegistry } from '/@/plugin/remote-access/sandbox-policy-contributor-registry.js';
 import type { SecretManager } from '/@/plugin/secret-manager/secret-manager.js';
 import type { TaskManager } from '/@/plugin/tasks/task-manager.js';
 import type { Task } from '/@/plugin/tasks/tasks.js';
@@ -151,6 +155,19 @@ class TestAgentWorkspaceManager extends AgentWorkspaceManager {
 }
 
 let manager: TestAgentWorkspaceManager;
+
+const remoteAccessConnectionRegistry = {
+  canConnect: vi.fn().mockReturnValue(false),
+  getConnection: vi.fn(),
+} as unknown as RemoteAccessConnectionRegistry;
+
+const sandboxPolicyContributorRegistry = {
+  collect: vi.fn(),
+} as unknown as SandboxPolicyContributorRegistry;
+
+const sandboxLifecycleService = {
+  notifySandboxDeleted: vi.fn(),
+} as unknown as SandboxLifecycleService;
 
 const apiSender: ApiSenderType = {
   send: vi.fn(),
@@ -347,6 +364,9 @@ beforeEach(() => {
     new OpenshellGatewayPoller(openshellGatewayStateManager),
     new WorkspaceConfigWriter(),
     new AgentWorkspaceValidator(),
+    remoteAccessConnectionRegistry,
+    sandboxPolicyContributorRegistry,
+    sandboxLifecycleService,
   );
   manager.init();
 });
@@ -2048,6 +2068,7 @@ describe('remove', () => {
 
     expect(sdkSandbox.delete).toHaveBeenCalledWith('test-workspace-1');
     expect(sdkSandbox.waitDeleted).toHaveBeenCalledWith('test-workspace-1', 120);
+    expect(sandboxLifecycleService.notifySandboxDeleted).toHaveBeenCalledWith('kaiden', 'test-workspace-1');
     expect(result).toEqual({ id: 'ws-1' });
   });
 
@@ -2718,6 +2739,86 @@ describe('agent session lifecycle', () => {
       expect(sdkSandbox.execInteractive).toHaveBeenCalledTimes(1);
       expect(webContents.send).toHaveBeenCalledWith('agent-workspace:terminal-onData', 10, 'agent ready');
       expect(mock.session.write).toHaveBeenCalledTimes(1);
+    });
+
+    describe('remote access', () => {
+      const remoteOptions: AgentWorkspaceCreateOptions = { ...options, remoteAccess: true };
+      let connection: RemoteAccessConnection;
+
+      beforeEach(() => {
+        connection = {
+          id: 'kaiden.ssh-host-support.connection',
+          available: vi.fn().mockReturnValue(true),
+          getState: vi.fn(),
+          enable: vi.fn().mockResolvedValue(undefined),
+          disable: vi.fn(),
+        };
+        vi.mocked(remoteAccessConnectionRegistry.canConnect).mockReturnValue(true);
+        vi.mocked(remoteAccessConnectionRegistry.getConnection).mockReturnValue(connection);
+        vi.mocked(sandboxPolicyContributorRegistry.collect).mockReturnValue({
+          filesystem: { readOnly: ['/opt/tools'], readWrite: ['/dev/pts'] },
+        });
+      });
+
+      test('reads the contribution for the sandbox being created', async () => {
+        await manager.create(remoteOptions);
+
+        expect(sandboxPolicyContributorRegistry.collect).toHaveBeenCalledWith({
+          gatewayId: 'kaiden',
+          workspaceScope: OpenshellWorkspaceDefaults.WORKSPACE,
+          sandboxName: 'my-sandbox',
+        });
+      });
+
+      test('applies the contributed paths before enabling the connection', async () => {
+        await manager.create(remoteOptions);
+
+        expect(openshellPolicyManager.updatePolicy).toHaveBeenCalledWith(
+          'my-sandbox',
+          expect.objectContaining({
+            filesystem: expect.objectContaining({ readOnly: ['/opt/tools'], readWrite: ['/dev/pts'] }),
+          }),
+          'kaiden',
+        );
+        const policyOrder = vi.mocked(openshellPolicyManager.updatePolicy).mock.invocationCallOrder[0];
+        const enableOrder = vi.mocked(connection.enable).mock.invocationCallOrder[0];
+        assert(policyOrder !== undefined && enableOrder !== undefined);
+        expect(policyOrder).toBeLessThan(enableOrder);
+        expect(connection.enable).toHaveBeenCalledWith({
+          gatewayId: 'kaiden',
+          workspaceScope: OpenshellWorkspaceDefaults.WORKSPACE,
+          sandboxName: 'my-sandbox',
+        });
+      });
+
+      test('reads no contribution and enables nothing when the connection is unavailable', async () => {
+        vi.mocked(remoteAccessConnectionRegistry.canConnect).mockReturnValue(false);
+
+        await manager.create(remoteOptions);
+
+        expect(sandboxPolicyContributorRegistry.collect).not.toHaveBeenCalled();
+        expect(connection.enable).not.toHaveBeenCalled();
+      });
+
+      test('ignores the option when it is absent', async () => {
+        await manager.create(options);
+
+        expect(sandboxPolicyContributorRegistry.collect).not.toHaveBeenCalled();
+        expect(connection.enable).not.toHaveBeenCalled();
+      });
+
+      test('does not enable the connection when the policy cannot be applied', async () => {
+        vi.mocked(openshellPolicyManager.updatePolicy).mockRejectedValue(new Error('policy failed to load'));
+
+        await expect(manager.create(remoteOptions)).rejects.toThrow('policy failed to load');
+        expect(connection.enable).not.toHaveBeenCalled();
+      });
+
+      test('keeps the sandbox when the connection cannot be enabled', async () => {
+        vi.mocked(connection.enable).mockRejectedValue(new Error('cannot write the configuration'));
+
+        await expect(manager.create(remoteOptions)).resolves.toEqual({ id: 'my-sandbox' });
+      });
     });
   });
 

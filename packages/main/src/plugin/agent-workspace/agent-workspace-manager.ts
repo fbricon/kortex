@@ -21,6 +21,8 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, isAbsolute, join, posix, resolve } from 'node:path';
 
 import type { ExecInteractiveSession } from '@ai-openshell/sdk';
+import { FilesystemPolicySchema } from '@ai-openshell/sdk/raw';
+import { create } from '@bufbuild/protobuf';
 import type { Agent, Disposable } from '@openkaiden/api';
 import { SerializeAddon } from '@xterm/addon-serialize';
 import { Terminal as HeadlessTerminal } from '@xterm/headless';
@@ -35,13 +37,17 @@ import { Directories } from '/@/plugin/directories.js';
 import { OpenshellGateway } from '/@/plugin/openshell-cli/openshell-gateway.js';
 import { OpenshellGatewayPoller } from '/@/plugin/openshell-cli/openshell-gateway-poller.js';
 import { OpenshellGatewayStateManager } from '/@/plugin/openshell-cli/openshell-gateway-state-manager.js';
+import type { OpenshellPolicy } from '/@/plugin/openshell-cli/openshell-network-policy.js';
 import { OpenshellNetworkPolicy } from '/@/plugin/openshell-cli/openshell-network-policy.js';
 import { OpenshellPolicyManager } from '/@/plugin/openshell-cli/openshell-policy-manager.js';
 import { OpenshellSdkClientManager } from '/@/plugin/openshell-cli/openshell-sdk-client-manager.js';
 import { OpenshellSdkFileTransfer } from '/@/plugin/openshell-cli/openshell-sdk-file-transfer.js';
 import { mapSdkSandboxRef } from '/@/plugin/openshell-cli/openshell-sdk-sandbox-mapper.js';
 import { OpenshellWorkspaceDefaults } from '/@/plugin/openshell-cli/openshell-workspace-defaults.js';
+import { SandboxLifecycleService } from '/@/plugin/openshell-cli/sandbox-lifecycle-service.js';
 import { ProviderRegistry } from '/@/plugin/provider-registry.js';
+import { RemoteAccessConnectionRegistry } from '/@/plugin/remote-access/remote-access-connection-registry.js';
+import { SandboxPolicyContributorRegistry } from '/@/plugin/remote-access/sandbox-policy-contributor-registry.js';
 import { type SandboxSecretResult, SecretManager } from '/@/plugin/secret-manager/secret-manager.js';
 import { TaskManager } from '/@/plugin/tasks/task-manager.js';
 import { resolveHomePath } from '/@/plugin/util/resolve-home-path.js';
@@ -76,6 +82,7 @@ import {
   SECRET_LABEL,
   WORKSPACE_LABEL,
 } from '/@api/openshell-gateway-info.js';
+import type { SandboxRemoteAccessContext } from '/@api/remote-access-info.js';
 import { TerminalSettings } from '/@api/terminal/terminal-settings.js';
 
 import { dedupeOpenshellMounts, partitionOpenshellUploads, resolveOpenshellMountTarget } from './openshell-mounts.js';
@@ -191,6 +198,12 @@ export class AgentWorkspaceManager implements Disposable {
     private readonly workspaceConfigWriter: WorkspaceConfigWriter,
     @inject(AgentWorkspaceValidator)
     private readonly agentWorkspaceValidator: AgentWorkspaceValidator,
+    @inject(RemoteAccessConnectionRegistry)
+    private readonly remoteAccessConnectionRegistry: RemoteAccessConnectionRegistry,
+    @inject(SandboxPolicyContributorRegistry)
+    private readonly sandboxPolicyContributorRegistry: SandboxPolicyContributorRegistry,
+    @inject(SandboxLifecycleService)
+    private readonly sandboxLifecycleService: SandboxLifecycleService,
   ) {}
 
   private getGlobalConfigDir(gateway: string, sandboxName: string): string {
@@ -407,8 +420,47 @@ export class AgentWorkspaceManager implements Disposable {
         // only the servers selected by the user: the project workspace.json must not open the network
         options.mcp?.servers && { servers: options.mcp.servers, agentCommand: agent.command },
       );
-      if (networkPolicy) {
-        await this.openshellPolicyManager.updatePolicy(sandboxName, networkPolicy, options.gateway);
+
+      // Remote access is both a policy contribution and a connection: without a usable connection
+      // the sandbox is created as if the option had not been set.
+      const remoteAccessContext: SandboxRemoteAccessContext = {
+        gatewayId: options.gateway,
+        workspaceScope: OpenshellWorkspaceDefaults.WORKSPACE,
+        sandboxName,
+      };
+      const remoteAccess = options.remoteAccess === true && this.remoteAccessConnectionRegistry.canConnect();
+      const contribution = remoteAccess
+        ? this.sandboxPolicyContributorRegistry.collect(remoteAccessContext)
+        : undefined;
+      const declared = contribution?.filesystem;
+      // Readonly arrays from the extension API are copied into the mutable shape the SDK expects.
+      const filesystem =
+        declared && ((declared.readOnly?.length ?? 0) > 0 || (declared.readWrite?.length ?? 0) > 0)
+          ? {
+              ...(declared.readOnly?.length ? { readOnly: [...declared.readOnly] } : {}),
+              ...(declared.readWrite?.length ? { readWrite: [...declared.readWrite] } : {}),
+            }
+          : undefined;
+      if (networkPolicy || filesystem) {
+        const policy: OpenshellPolicy = { ...networkPolicy };
+        if (filesystem) {
+          policy.filesystem = create(FilesystemPolicySchema, filesystem);
+        }
+        // updatePolicy unions the paths with the sandbox's own policy, so a grant can only widen access
+        await this.openshellPolicyManager.updatePolicy(sandboxName, policy, options.gateway);
+      }
+
+      // The entry is written only once the policy is in place, so a failed application never registers
+      // a sandbox that was cleaned up. An enable failure is reported and never fails the create.
+      if (remoteAccess) {
+        try {
+          await this.remoteAccessConnectionRegistry.getConnection()?.enable(remoteAccessContext);
+        } catch (err: unknown) {
+          console.warn(
+            `[AgentWorkspace] unable to enable remote access for workspace "${sandboxName}":`,
+            err instanceof Error ? err.message : String(err),
+          );
+        }
       }
 
       const tPolicy = performance.now();
@@ -647,6 +699,7 @@ export class AgentWorkspaceManager implements Disposable {
       // delete doesnt log like create does so matched the convention here
       console.log(`[workspace-timing] deleteSandbox: deleting "${name}" on gateway "${gateway}"`);
       await sdkClient.sandbox.delete(name);
+      this.sandboxLifecycleService.notifySandboxDeleted(gateway, name);
       try {
         await sdkClient.sandbox.waitDeleted(name, SANDBOX_DELETE_TIMEOUT_SECONDS);
       } catch (waitErr: unknown) {

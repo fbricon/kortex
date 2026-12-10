@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import { PolicyStatus } from '@ai-openshell/sdk/raw';
+import { type FilesystemPolicy, PolicyStatus } from '@ai-openshell/sdk/raw';
 import { inject, injectable } from 'inversify';
 
 import { OpenshellWorkspaceDefaults } from '/@/plugin/openshell-cli/openshell-workspace-defaults.js';
@@ -31,6 +31,10 @@ export class OpenshellPolicyManager {
     private readonly sdkClientManager: OpenshellSdkClientManager,
   ) {}
 
+  /**
+   * Applies `policy` to the sandbox, keeping the rest of its current policy: the network rules are
+   * merged and the filesystem paths are added to the ones the sandbox already has, never replaced.
+   */
   async updatePolicy(sandboxName: string, policy: OpenshellPolicy, gateway: string): Promise<void> {
     const client = await this.sdkClientManager.getClient(gateway);
     const config = await client.sandbox.getConfig(sandboxName);
@@ -41,7 +45,7 @@ export class OpenshellPolicyManager {
     );
     const result = await client.sandbox.setPolicy(sandboxName, {
       version: currentPolicy?.version ?? policy.version,
-      filesystem: currentPolicy?.filesystem,
+      filesystem: this.unionFilesystem(currentPolicy?.filesystem, policy.filesystem),
       landlock: currentPolicy?.landlock,
       process: currentPolicy?.process,
       networkPolicies: {
@@ -71,5 +75,39 @@ export class OpenshellPolicyManager {
       await new Promise(resolve => setTimeout(resolve, Math.min(1_000, Math.max(0, deadline - Date.now()))));
     }
     throw new Error(`Timed out waiting for OpenShell policy version ${result.version} to load`);
+  }
+
+  /**
+   * Adds the paths of `addition` to `current`: duplicates collapse and a path granted both ways ends up read-write,
+   * so a grant can only widen access. Without an addition the current filesystem policy is kept as is.
+   */
+  private unionFilesystem(
+    current: FilesystemPolicy | undefined,
+    addition: OpenshellPolicy['filesystem'],
+  ): OpenshellPolicy['filesystem'] {
+    if (!addition) {
+      return current;
+    }
+    const readOnly = [...(current?.readOnly ?? [])];
+    const readWrite = [...(current?.readWrite ?? [])];
+    for (const path of addition.readOnly ?? []) {
+      if (!readWrite.includes(path) && !readOnly.includes(path)) {
+        readOnly.push(path);
+      }
+    }
+    for (const path of addition.readWrite ?? []) {
+      const readOnlyIndex = readOnly.indexOf(path);
+      if (readOnlyIndex >= 0) {
+        readOnly.splice(readOnlyIndex, 1);
+      }
+      if (!readWrite.includes(path)) {
+        readWrite.push(path);
+      }
+    }
+    return {
+      includeWorkdir: current?.includeWorkdir ?? addition.includeWorkdir,
+      readOnly,
+      readWrite,
+    };
   }
 }
