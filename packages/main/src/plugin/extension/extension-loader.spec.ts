@@ -71,6 +71,8 @@ import type { OnboardingRegistry } from '../onboarding-registry.js';
 import type { OpenShellRegistry } from '../openshell-registry.js';
 import type { ProviderRegistry } from '../provider-registry.js';
 import type { Proxy } from '../proxy.js';
+import { RemoteAccessConnectionRegistry } from '../remote-access/remote-access-connection-registry.js';
+import { SandboxPolicyContributorRegistry } from '../remote-access/sandbox-policy-contributor-registry.js';
 import type { SafeStorageRegistry, SecretStorageWrapper } from '../safe-storage/safe-storage-registry.js';
 import type { StatusBarRegistry } from '../statusbar/statusbar-registry.js';
 import type { NotificationRegistry } from '../tasks/notification-registry.js';
@@ -243,6 +245,12 @@ const hostPresetRegistry = new HostPresetRegistry(apiSender, vi.fn());
 vi.mock(import('/@/plugin/addon-registry.js'));
 const addonRegistry = new AddonRegistry(apiSender, vi.fn());
 
+vi.mock(import('../remote-access/remote-access-connection-registry.js'));
+const remoteAccessConnectionRegistry = new RemoteAccessConnectionRegistry(apiSender, vi.fn());
+
+vi.mock(import('../remote-access/sandbox-policy-contributor-registry.js'));
+const sandboxPolicyContributorRegistry = new SandboxPolicyContributorRegistry();
+
 const openShellRegistry: OpenShellRegistry = {
   registerGateway: vi.fn(),
   registerCLI: vi.fn(),
@@ -414,6 +422,8 @@ beforeEach(() => {
     hostPresetRegistry,
     addonRegistry,
     openShellRegistry,
+    remoteAccessConnectionRegistry,
+    sandboxPolicyContributorRegistry,
     notificationRegistry,
     imageCheckerImpl,
     imageFilesImpl,
@@ -3195,5 +3205,89 @@ describe('env API', () => {
   test('expect env.appName to be product name', () => {
     const api = createApi();
     expect(api.env.appName).toBe(product.name);
+  });
+});
+
+describe('remote access API', () => {
+  const extensionId = 'publisher.extension-name';
+
+  const createActiveApi = (): {
+    api: typeof containerDesktopAPI;
+    subscriptions: containerDesktopAPI.Disposable[];
+  } => {
+    configurationRegistryGetConfigurationMock.mockReturnValue({ get: vi.fn().mockReturnValue([]) });
+    const subscriptions: containerDesktopAPI.Disposable[] = [];
+    const analyzedExtension = {
+      id: extensionId,
+      path: '/path',
+      manifest: {
+        name: 'extension-name',
+        publisher: 'publisher',
+        version: '1',
+        displayName: 'dname',
+      },
+      subscriptions,
+    } as AnalyzedExtension;
+    const api = extensionLoader.createApi(analyzedExtension);
+    extensionLoader.setAnalyzedExtension(extensionId, { ...analyzedExtension, api });
+    return { api, subscriptions };
+  };
+
+  const createConnection = (): containerDesktopAPI.RemoteAccessConnection => ({
+    id: `${extensionId}.ssh`,
+    available: (): boolean => true,
+    getState: vi.fn().mockResolvedValue({ enabled: false }),
+    enable: vi.fn().mockResolvedValue(undefined),
+    disable: vi.fn().mockResolvedValue(undefined),
+  });
+
+  test('registers a connection scoped to the calling extension', () => {
+    const { api, subscriptions } = createActiveApi();
+    const disposable = Disposable.create(() => {});
+    vi.mocked(remoteAccessConnectionRegistry.registerConnection).mockReturnValue(disposable);
+    const connection = createConnection();
+
+    const registration = api.remoteAccess.registerConnection(connection);
+
+    expect(remoteAccessConnectionRegistry.registerConnection).toHaveBeenCalledWith(extensionId, connection);
+    expect(registration).toBe(disposable);
+    expect(subscriptions).toContain(disposable);
+  });
+
+  test('registers a sandbox policy contributor scoped to the calling extension', () => {
+    const { api, subscriptions } = createActiveApi();
+    const disposable = Disposable.create(() => {});
+    vi.mocked(sandboxPolicyContributorRegistry.registerContributor).mockReturnValue(disposable);
+    const contributor: containerDesktopAPI.SandboxPolicyContributor = {
+      id: `${extensionId}.ade`,
+      contribute: vi.fn().mockReturnValue({ filesystem: { readWrite: ['/dev/pts'] } }),
+    };
+
+    const registration = api.sandboxPolicy.registerContributor(contributor);
+
+    expect(sandboxPolicyContributorRegistry.registerContributor).toHaveBeenCalledWith(extensionId, contributor);
+    expect(registration).toBe(disposable);
+    expect(subscriptions).toContain(disposable);
+  });
+
+  test('rejects a connection from an extension that is not active', () => {
+    const api = createApi();
+
+    expect(() => api.remoteAccess.registerConnection(createConnection())).toThrow(
+      `extension '${extensionId}' is not active`,
+    );
+    expect(remoteAccessConnectionRegistry.registerConnection).not.toHaveBeenCalled();
+  });
+
+  test('rejects a contributor from an extension that is not active', () => {
+    const api = createApi();
+
+    expect(() =>
+      api.sandboxPolicy.registerContributor({
+        id: `${extensionId}.ade`,
+        contribute: vi.fn().mockReturnValue(undefined),
+      }),
+    ).toThrow(`extension '${extensionId}' is not active`);
+    expect(sandboxPolicyContributorRegistry.registerContributor).not.toHaveBeenCalled();
   });
 });

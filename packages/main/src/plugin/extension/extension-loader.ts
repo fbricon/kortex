@@ -83,6 +83,8 @@ import { OpenShellRegistry } from '../openshell-registry.js';
 import { ProviderRegistry } from '../provider-registry.js';
 import { Proxy } from '../proxy.js';
 import { createHttpPatchedModules } from '../proxy-resolver.js';
+import { RemoteAccessConnectionRegistry } from '../remote-access/remote-access-connection-registry.js';
+import { SandboxPolicyContributorRegistry } from '../remote-access/sandbox-policy-contributor-registry.js';
 import { SafeStorageRegistry } from '../safe-storage/safe-storage-registry.js';
 import {
   StatusBarAlignLeft,
@@ -211,6 +213,10 @@ export class ExtensionLoader implements IAsyncDisposable {
     private addonRegistry: AddonRegistry,
     @inject(OpenShellRegistry)
     private openShellRegistry: OpenShellRegistry,
+    @inject(RemoteAccessConnectionRegistry)
+    private remoteAccessConnectionRegistry: RemoteAccessConnectionRegistry,
+    @inject(SandboxPolicyContributorRegistry)
+    private sandboxPolicyContributorRegistry: SandboxPolicyContributorRegistry,
     @inject(NotificationRegistry)
     private notificationRegistry: NotificationRegistry,
     @inject(ImageCheckerImpl)
@@ -432,6 +438,20 @@ export class ExtensionLoader implements IAsyncDisposable {
         disabledExtensionIds,
       )
       .catch((error: unknown) => console.error('error while saving list of disabled extensions', error));
+  }
+
+  /**
+   * Returns the id of the extension allowed to register through the remote access API.
+   * Throws when the calling extension is not identified or is no longer active.
+   */
+  protected requireActiveExtension(extensionId: string, operation: string): string {
+    if (!extensionId) {
+      throw new Error(`Cannot ${operation}: the calling extension is not identified`);
+    }
+    if (!this.analyzedExtensions.has(extensionId) || this.getDisabledExtensionIds().includes(extensionId)) {
+      throw new Error(`Cannot ${operation}: extension '${extensionId}' is not active`);
+    }
+    return extensionId;
   }
 
   ensureExtensionIsEnabled(extensionId: string): void {
@@ -1744,6 +1764,16 @@ export class ExtensionLoader implements IAsyncDisposable {
       },
     };
 
+    const inertEvent = <T>(
+      _listener: (event: T) => unknown,
+      _thisArg?: unknown,
+      disposableArr?: containerDesktopAPI.Disposable[],
+    ): containerDesktopAPI.Disposable => {
+      const disposable = Disposable.create(() => {});
+      disposableArr?.push(disposable);
+      return disposable;
+    };
+
     const openshell: typeof containerDesktopAPI.openshell = {
       registerGateway(gateway: containerDesktopAPI.OpenShellGateway): containerDesktopAPI.Disposable {
         const disposable = instance.openShellRegistry.registerGateway(gateway);
@@ -1793,6 +1823,38 @@ export class ExtensionLoader implements IAsyncDisposable {
       onDidUpdateProfile: (listener, thisArg, disposableArr) => {
         return instance.openShellRegistry.onDidUpdateProfile(listener, thisArg, disposableArr);
       },
+      getGateways(): Promise<ReadonlyArray<string>> {
+        // The sandbox lifecycle slice exposes the gateway list read from OpenShell; until it lands,
+        // report that no read is available instead of resolving an empty list.
+        return Promise.reject(new Error('OpenShell gateway discovery is not available yet'));
+      },
+      onDidChangeGateways: (listener, thisArg, disposableArr) => {
+        return inertEvent(listener, thisArg, disposableArr);
+      },
+      onDidUpdateSandboxes: (listener, thisArg, disposableArr) => {
+        return inertEvent(listener, thisArg, disposableArr);
+      },
+      onDidDeleteSandbox: (listener, thisArg, disposableArr) => {
+        return inertEvent(listener, thisArg, disposableArr);
+      },
+    };
+
+    const remoteAccess: typeof containerDesktopAPI.remoteAccess = {
+      registerConnection(connection: containerDesktopAPI.RemoteAccessConnection): containerDesktopAPI.Disposable {
+        const extensionId = instance.requireActiveExtension(extensionInfo.id, 'register a remote access connection');
+        const disposable = instance.remoteAccessConnectionRegistry.registerConnection(extensionId, connection);
+        disposables.push(disposable);
+        return disposable;
+      },
+    };
+
+    const sandboxPolicy: typeof containerDesktopAPI.sandboxPolicy = {
+      registerContributor(contributor: containerDesktopAPI.SandboxPolicyContributor): containerDesktopAPI.Disposable {
+        const extensionId = instance.requireActiveExtension(extensionInfo.id, 'register a sandbox policy contributor');
+        const disposable = instance.sandboxPolicyContributorRegistry.registerContributor(extensionId, contributor);
+        disposables.push(disposable);
+        return disposable;
+      },
     };
 
     return <typeof containerDesktopAPI>{
@@ -1835,6 +1897,8 @@ export class ExtensionLoader implements IAsyncDisposable {
       addons,
       workspace,
       openshell,
+      remoteAccess,
+      sandboxPolicy,
     };
   }
 
