@@ -29,6 +29,8 @@ export interface GatewayPollOptions<T> {
   list(gateway: GatewayInfo): Promise<T>;
   /** Serializes a listing; two listings with the same serialization are considered unchanged. */
   serialize(value: T): string;
+  /** Called for every successful listing of a gateway, including the first and unchanged ones. Never called for a failed or skipped listing. */
+  onListed?(gateway: GatewayInfo, value: T): void;
   /** Called after a poll tick when the listing of any gateway changed. */
   onChange(): void;
 }
@@ -105,12 +107,15 @@ export class OpenshellGatewayPoller {
     state.inFlight = true;
     try {
       const snapshots = new Map<string, string>();
+      const listed: Array<{ gateway: GatewayInfo; value: T }> = [];
       const reachable = gateways.filter(gw => gw.gatewayState?.reachable);
       await Promise.all(
         reachable.map(async gateway => {
           try {
-            snapshots.set(gateway.name, options.serialize(await this.listWithTimeout(options, gateway)));
+            const value = await this.listWithTimeout(options, gateway);
+            snapshots.set(gateway.name, options.serialize(value));
             state.failures.delete(gateway.name);
+            listed.push({ gateway, value });
           } catch (err: unknown) {
             if (!state.failures.has(gateway.name)) {
               state.failures.add(gateway.name);
@@ -132,6 +137,20 @@ export class OpenshellGatewayPoller {
         snapshots.size !== state.snapshots.size ||
         [...snapshots].some(([name, snapshot]) => state.snapshots.get(name) !== snapshot);
       state.snapshots = snapshots;
+      // reported outside the listing try/catch so a throwing consumer never looks like a failed listing
+      for (const { gateway, value } of listed) {
+        if (state.disposed) {
+          return;
+        }
+        try {
+          options.onListed?.(gateway, value);
+        } catch (err: unknown) {
+          console.warn(
+            `[OpenshellGatewayPoller] unable to report the ${options.label} listing of gateway ${gateway.name}:`,
+            err,
+          );
+        }
+      }
       if (changed && !state.disposed) {
         options.onChange();
       }

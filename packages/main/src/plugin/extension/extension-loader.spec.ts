@@ -68,6 +68,7 @@ import type { KubernetesClient } from '../kubernetes/kubernetes-client.js';
 import type { MenuRegistry } from '../menu-registry.js';
 import type { MessageBox } from '../message-box.js';
 import type { OnboardingRegistry } from '../onboarding-registry.js';
+import { SandboxLifecycleService } from '../openshell-cli/sandbox-lifecycle-service.js';
 import type { OpenShellRegistry } from '../openshell-registry.js';
 import type { ProviderRegistry } from '../provider-registry.js';
 import type { Proxy } from '../proxy.js';
@@ -251,6 +252,9 @@ const remoteAccessConnectionRegistry = new RemoteAccessConnectionRegistry(apiSen
 vi.mock(import('../remote-access/sandbox-policy-contributor-registry.js'));
 const sandboxPolicyContributorRegistry = new SandboxPolicyContributorRegistry();
 
+vi.mock(import('../openshell-cli/sandbox-lifecycle-service.js'));
+const sandboxLifecycleService = new SandboxLifecycleService({} as never, {} as never, {} as never);
+
 const openShellRegistry: OpenShellRegistry = {
   registerGateway: vi.fn(),
   registerCLI: vi.fn(),
@@ -424,6 +428,7 @@ beforeEach(() => {
     openShellRegistry,
     remoteAccessConnectionRegistry,
     sandboxPolicyContributorRegistry,
+    sandboxLifecycleService,
     notificationRegistry,
     imageCheckerImpl,
     imageFilesImpl,

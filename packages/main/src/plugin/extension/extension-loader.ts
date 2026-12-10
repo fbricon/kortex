@@ -79,6 +79,7 @@ import { MCPRegistry } from '../mcp/mcp-registry.js';
 import { MessageBox } from '../message-box.js';
 import { ModuleLoader } from '../module-loader.js';
 import { OnboardingRegistry } from '../onboarding-registry.js';
+import { SandboxLifecycleService } from '../openshell-cli/sandbox-lifecycle-service.js';
 import { OpenShellRegistry } from '../openshell-registry.js';
 import { ProviderRegistry } from '../provider-registry.js';
 import { Proxy } from '../proxy.js';
@@ -217,6 +218,8 @@ export class ExtensionLoader implements IAsyncDisposable {
     private remoteAccessConnectionRegistry: RemoteAccessConnectionRegistry,
     @inject(SandboxPolicyContributorRegistry)
     private sandboxPolicyContributorRegistry: SandboxPolicyContributorRegistry,
+    @inject(SandboxLifecycleService)
+    private sandboxLifecycleService: SandboxLifecycleService,
     @inject(NotificationRegistry)
     private notificationRegistry: NotificationRegistry,
     @inject(ImageCheckerImpl)
@@ -1764,16 +1767,6 @@ export class ExtensionLoader implements IAsyncDisposable {
       },
     };
 
-    const inertEvent = <T>(
-      _listener: (event: T) => unknown,
-      _thisArg?: unknown,
-      disposableArr?: containerDesktopAPI.Disposable[],
-    ): containerDesktopAPI.Disposable => {
-      const disposable = Disposable.create(() => {});
-      disposableArr?.push(disposable);
-      return disposable;
-    };
-
     const openshell: typeof containerDesktopAPI.openshell = {
       registerGateway(gateway: containerDesktopAPI.OpenShellGateway): containerDesktopAPI.Disposable {
         const disposable = instance.openShellRegistry.registerGateway(gateway);
@@ -1824,18 +1817,16 @@ export class ExtensionLoader implements IAsyncDisposable {
         return instance.openShellRegistry.onDidUpdateProfile(listener, thisArg, disposableArr);
       },
       getGatewayNames(): Promise<ReadonlyArray<string>> {
-        // The sandbox lifecycle slice exposes the gateway list read from OpenShell; until it lands,
-        // report that no read is available instead of resolving an empty list.
-        return Promise.reject(new Error('OpenShell gateway discovery is not available yet'));
+        return instance.sandboxLifecycleService.getGatewayNames();
       },
       onDidChangeGateways: (listener, thisArg, disposableArr) => {
-        return inertEvent(listener, thisArg, disposableArr);
+        return instance.sandboxLifecycleService.onDidChangeGateways(listener, thisArg, disposableArr);
       },
       onDidUpdateSandboxes: (listener, thisArg, disposableArr) => {
-        return inertEvent(listener, thisArg, disposableArr);
+        return instance.sandboxLifecycleService.onDidUpdateSandboxes(listener, thisArg, disposableArr);
       },
       onDidDeleteSandbox: (listener, thisArg, disposableArr) => {
-        return inertEvent(listener, thisArg, disposableArr);
+        return instance.sandboxLifecycleService.onDidDeleteSandbox(listener, thisArg, disposableArr);
       },
     };
 

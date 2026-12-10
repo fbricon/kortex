@@ -90,6 +90,7 @@ import { OpenshellProfileOwnership } from '/@/plugin/openshell-cli/openshell-pro
 import { OpenshellProfileSynchronizer } from '/@/plugin/openshell-cli/openshell-profile-synchronizer.js';
 import { OpenshellSdkClientManager } from '/@/plugin/openshell-cli/openshell-sdk-client-manager.js';
 import { OpenshellSdkFileTransfer } from '/@/plugin/openshell-cli/openshell-sdk-file-transfer.js';
+import { SandboxLifecycleService } from '/@/plugin/openshell-cli/sandbox-lifecycle-service.js';
 import { OpenShellRegistry } from '/@/plugin/openshell-registry.js';
 import { RagEnvironmentRegistry } from '/@/plugin/rag-environment-registry.js';
 import { RemoteAccessConnectionRegistry } from '/@/plugin/remote-access/remote-access-connection-registry.js';
@@ -637,6 +638,7 @@ export class PluginSystem {
     container.bind<OpenshellGateway>(OpenshellGateway).toSelf().inSingletonScope();
     container.bind<OpenshellGatewayStateManager>(OpenshellGatewayStateManager).toSelf().inSingletonScope();
     container.bind<OpenshellGatewayPoller>(OpenshellGatewayPoller).toSelf().inSingletonScope();
+    container.bind<SandboxLifecycleService>(SandboxLifecycleService).toSelf().inSingletonScope();
     container.bind<OpenshellProfileOwnership>(OpenshellProfileOwnership).toSelf().inSingletonScope();
     container.bind<OpenshellProfileSynchronizer>(OpenshellProfileSynchronizer).toSelf().inSingletonScope();
     container.bind<OpenshellImageBuilder>(OpenshellImageBuilder).toSelf().inSingletonScope();
@@ -755,6 +757,8 @@ export class PluginSystem {
     agentWorkspaceManager.init();
     const openshellGatewayStateManager = container.get<OpenshellGatewayStateManager>(OpenshellGatewayStateManager);
     openshellGatewayStateManager.init();
+    const sandboxLifecycleService = container.get<SandboxLifecycleService>(SandboxLifecycleService);
+    sandboxLifecycleService.init();
     const openshellProfileSynchronizer = container.get<OpenshellProfileSynchronizer>(OpenshellProfileSynchronizer);
     openshellProfileSynchronizer.init();
 

@@ -44,6 +44,7 @@ const options = {
   label: 'things',
   list: vi.fn(),
   serialize: JSON.stringify,
+  onListed: vi.fn(),
   onChange: vi.fn(),
 } satisfies GatewayPollOptions<string[]>;
 
@@ -118,6 +119,47 @@ test('logs a failing gateway once until it recovers', async () => {
   await poll([reachableGateway]);
 
   expect(console.warn).toHaveBeenCalledTimes(2);
+});
+
+test('reports every successful listing, including the first and unchanged ones', async () => {
+  options.list.mockResolvedValue(['a']);
+  await poll([reachableGateway]);
+  await poll([reachableGateway]);
+
+  expect(options.onListed).toHaveBeenCalledTimes(2);
+  expect(options.onListed).toHaveBeenNthCalledWith(1, reachableGateway, ['a']);
+  expect(options.onListed).toHaveBeenNthCalledWith(2, reachableGateway, ['a']);
+  expect(options.onChange).toHaveBeenCalledOnce();
+});
+
+test('reports nothing for a failed listing', async () => {
+  options.list.mockRejectedValue(new Error('connection refused'));
+  await poll([reachableGateway]);
+
+  expect(options.onListed).not.toHaveBeenCalled();
+});
+
+test('reports nothing for an unreachable gateway', async () => {
+  options.list.mockResolvedValue(['a']);
+  await poll([unreachableGateway]);
+
+  expect(options.onListed).not.toHaveBeenCalled();
+});
+
+test('keeps the listing when the consumer throws', async () => {
+  options.list.mockResolvedValue(['a']);
+  options.onListed.mockImplementation(() => {
+    throw new Error('consumer failed');
+  });
+  await poll([reachableGateway]);
+  await poll([reachableGateway]);
+
+  expect(options.onListed).toHaveBeenCalledTimes(2);
+  expect(options.onChange).toHaveBeenCalledOnce();
+  expect(console.warn).toHaveBeenCalledWith(
+    expect.stringContaining(`things listing of gateway ${reachableGateway.name}`),
+    new Error('consumer failed'),
+  );
 });
 
 test('keeps polling other gateways when one fails', async () => {
