@@ -440,6 +440,7 @@ function startAsIs(): void {
       name: getEffectiveWorkspaceNameFromSnapshot(draftSnapshot),
       description: draftSnapshot.description || undefined,
       project: draftSnapshot.selectedProjectId,
+      remoteAccess: draftSnapshot.remoteAccess || undefined,
     })
     .then(() => resetDraft())
     .catch((err: unknown) => {
@@ -512,6 +513,7 @@ function startWorkspace(): void {
       workspaceConfiguration: getAgentWorkspaceConfiguration(draftSnapshot.selectedAgent),
       replaceConfig: draftSnapshot.configExists && draftSnapshot.configAction === 'replace' ? true : undefined,
       project: draftSnapshot.selectedProjectId,
+      remoteAccess: draftSnapshot.remoteAccess || undefined,
     })
     .then(() => resetDraft())
     .catch((err: unknown) => {
@@ -561,6 +563,7 @@ function startWorkspace(): void {
                 bind:nameManuallyEdited={wizard.draft.nameManuallyEdited}
                 bind:descriptionOpen={wizard.draft.descriptionOpen}
                 bind:projectOpen={wizard.draft.projectOpen}
+                bind:remoteAccess={wizard.draft.remoteAccess}
                 onBrowseSource={handleBrowseSource}
                 configExists={wizard.draft.configExists}
                 bind:configAction={wizard.draft.configAction}

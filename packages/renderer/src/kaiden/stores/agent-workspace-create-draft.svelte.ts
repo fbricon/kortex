@@ -45,6 +45,7 @@ interface WorkspaceCreateDraft {
   selectedNetwork: string;
   customMounts: CustomMount[];
   hostsByMode: Record<string, string[]>;
+  remoteAccess: boolean;
   nameManuallyEdited: boolean;
   descriptionOpen: boolean;
   projectOpen: boolean;
@@ -76,6 +77,7 @@ function createInitialDraft(): WorkspaceCreateDraft {
       registries: [...WORKSPACE_REGISTRY_HOSTS],
       blocked: [''],
     },
+    remoteAccess: false,
     nameManuallyEdited: false,
     descriptionOpen: false,
     projectOpen: false,

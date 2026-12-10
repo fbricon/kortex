@@ -1,13 +1,15 @@
 <script lang="ts">
 import { faChevronDown, faFolder, faFolderOpen, faInfoCircle, faRocket } from '@fortawesome/free-solid-svg-icons';
-import { Button, Dropdown, Input } from '@podman-desktop/ui-svelte';
+import { Button, Checkbox, Dropdown, Input } from '@podman-desktop/ui-svelte';
 import { Icon } from '@podman-desktop/ui-svelte/icons';
 
 import WorkspaceDescriptionField from '/@/kaiden/lib/agent-workspaces/WorkspaceDescriptionField.svelte';
+import { remoteAccessAvailable } from '/@/kaiden/stores/remote-access';
 import type { GatewayInfo } from '/@api/openshell-gateway-info';
 import type { WorkspaceProjectInfo } from '/@api/workspace-project-info';
 
 import { agentWorkspaceValidator } from './agent-workspace-validator';
+import { REMOTE_ACCESS_DESCRIPTION, REMOTE_ACCESS_LABEL } from './remote-access';
 
 interface Props {
   sourcePath: string;
@@ -18,6 +20,8 @@ interface Props {
   nameManuallyEdited: boolean;
   descriptionOpen: boolean;
   projectOpen: boolean;
+  /** Whether the sandbox is created with remote access. Starts unchecked (R2). */
+  remoteAccess?: boolean;
   onBrowseSource: () => Promise<void>;
   configExists?: boolean;
   configAction?: 'merge' | 'replace';
@@ -38,6 +42,7 @@ let {
   nameManuallyEdited = $bindable(),
   descriptionOpen = $bindable(),
   projectOpen = $bindable(),
+  remoteAccess = $bindable(false),
   onBrowseSource,
   configExists = false,
   configAction = $bindable('merge'),
@@ -178,6 +183,17 @@ let nameInputError = $derived(sessionNameError ?? errors?.name ?? '');
       aria-invalid={nameInputError !== ''}
     />
   </div>
+
+  {#if $remoteAccessAvailable}
+    <div class="rounded-xl border border-[var(--pd-content-card-border)] bg-[var(--pd-content-card-bg)] p-4">
+      <Checkbox id="workspace-remote-access" bind:checked={remoteAccess} title={REMOTE_ACCESS_LABEL}>
+        <span class="text-sm font-semibold text-[var(--pd-modal-text)]">{REMOTE_ACCESS_LABEL}</span>
+      </Checkbox>
+      <p class="text-xs text-[var(--pd-content-card-text)] opacity-60 mt-1 ml-9 leading-relaxed max-w-2xl">
+        {REMOTE_ACCESS_DESCRIPTION}
+      </p>
+    </div>
+  {/if}
 
   <div class="rounded-xl border border-[var(--pd-content-card-border)]/85 bg-[var(--pd-content-card-bg)]/35 overflow-hidden">
     <button
