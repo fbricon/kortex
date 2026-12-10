@@ -16,14 +16,33 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import { expect, test } from 'vitest';
+import assert from 'node:assert';
 
-import { READ_WRITE_PATHS, registerSandboxPolicy } from './registration';
+import type { SandboxRemoteAccessContext } from '@openkaiden/api';
+import { sandboxPolicy } from '@openkaiden/api';
+import { beforeEach, expect, test, vi } from 'vitest';
 
-test('contributes read-write access to /dev/ptmx, and nothing else', () => {
-  expect(READ_WRITE_PATHS).toStrictEqual(['/dev/ptmx']);
+import { CONTRIBUTOR_ID, READ_WRITE_PATHS, registerSandboxPolicy } from './registration';
+
+vi.mock(import('@openkaiden/api'));
+
+const CONTEXT: SandboxRemoteAccessContext = {
+  gatewayId: 'kaiden-local',
+  workspaceScope: 'default',
+  sandboxName: 'my-sandbox',
+};
+
+beforeEach(() => {
+  vi.resetAllMocks();
 });
 
-test('registers nothing until the sandbox policy API namespace lands', () => {
-  expect(registerSandboxPolicy()).toStrictEqual([]);
+test('contributes read-write access to /dev/ptmx, and nothing else', () => {
+  registerSandboxPolicy();
+  const contributor = vi.mocked(sandboxPolicy.registerContributor).mock.calls[0]?.[0];
+  assert(contributor);
+
+  expect(contributor.id).toBe(CONTRIBUTOR_ID);
+  expect(contributor.id.startsWith('kaiden.vscode.')).toBe(true);
+  expect(contributor.contribute(CONTEXT)).toStrictEqual({ filesystem: { readWrite: READ_WRITE_PATHS } });
+  expect(contributor.contribute(CONTEXT)).toStrictEqual({ filesystem: { readWrite: ['/dev/ptmx'] } });
 });
