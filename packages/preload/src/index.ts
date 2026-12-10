@@ -151,6 +151,7 @@ import type { PullEvent } from '/@api/pull-event';
 import type { RagEnvironment } from '/@api/rag/rag-environment';
 import type { ExtensionBanner, RecommendedRegistry } from '/@api/recommendations/recommendations';
 import type { ReleaseNotesInfo } from '/@api/release-notes-info';
+import type { SandboxRemoteAccessContext, SandboxRemoteAccessState } from '/@api/remote-access-info';
 import type { GatewaySecretInfo, SecretCreateOptions, SecretName } from '/@api/secret-info';
 import type { SemanticRouterConfigInfo, SemanticRouterInfo } from '/@api/semantic-router-info';
 import type { SkillFileContent, SkillFolderInfo, SkillInfo, SkillResourceEntry } from '/@api/skill/skill-info';
@@ -1908,6 +1909,25 @@ export function initExposure(): void {
 
   contextBridge.exposeInMainWorld('getHostPresets', async (): Promise<containerDesktopAPI.HostPreset[]> => {
     return ipcInvoke('host-preset-registry:getHostPresets');
+  });
+
+  contextBridge.exposeInMainWorld('isRemoteAccessAvailable', async (): Promise<boolean> => {
+    return ipcInvoke('remote-access:isAvailable');
+  });
+
+  contextBridge.exposeInMainWorld(
+    'getRemoteAccessState',
+    async (context: SandboxRemoteAccessContext): Promise<SandboxRemoteAccessState> => {
+      return ipcInvoke('remote-access:getState', context);
+    },
+  );
+
+  contextBridge.exposeInMainWorld('enableRemoteAccess', async (context: SandboxRemoteAccessContext): Promise<void> => {
+    return ipcInvoke('remote-access:enable', context);
+  });
+
+  contextBridge.exposeInMainWorld('disableRemoteAccess', async (context: SandboxRemoteAccessContext): Promise<void> => {
+    return ipcInvoke('remote-access:disable', context);
   });
 
   contextBridge.exposeInMainWorld('selectCliToolVersionToUpdate', async (id: string): Promise<string> => {

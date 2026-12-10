@@ -167,6 +167,30 @@ describe('collect calls to exposeInMainWorld and ipcRenderer.on and calls initEx
     expect(ipcRenderer.invoke).toHaveBeenCalledWith('agent-workspace:startOpenshellGateway', 'local-dev');
   });
 
+  test('reads the remote access availability through IPC', async () => {
+    vi.mocked(ipcRenderer.invoke).mockResolvedValue({ result: true });
+    const available = await getInMainWorld('isRemoteAccessAvailable')();
+    expect(available).toBeTruthy();
+    expect(ipcRenderer.invoke).toHaveBeenCalledWith('remote-access:isAvailable');
+  });
+
+  test('reads the remote access state through IPC', async () => {
+    const context = { gatewayId: 'openshell', workspaceScope: 'default', sandboxName: 'sandbox' };
+    vi.mocked(ipcRenderer.invoke).mockResolvedValue({ result: { registered: false } });
+    const state = await getInMainWorld('getRemoteAccessState')(context);
+    expect(state).toStrictEqual({ registered: false });
+    expect(ipcRenderer.invoke).toHaveBeenCalledWith('remote-access:getState', context);
+  });
+
+  test('enables and disables remote access through IPC', async () => {
+    const context = { gatewayId: 'openshell', workspaceScope: 'default', sandboxName: 'sandbox' };
+    vi.mocked(ipcRenderer.invoke).mockResolvedValue({ result: undefined });
+    await getInMainWorld('enableRemoteAccess')(context);
+    await getInMainWorld('disableRemoteAccess')(context);
+    expect(ipcRenderer.invoke).toHaveBeenCalledWith('remote-access:enable', context);
+    expect(ipcRenderer.invoke).toHaveBeenCalledWith('remote-access:disable', context);
+  });
+
   test('deletes the named gateway through IPC', async () => {
     vi.mocked(ipcRenderer.invoke).mockResolvedValue({ result: undefined });
     await getInMainWorld('deleteOpenshellGateway')('local-dev');
