@@ -92,6 +92,8 @@ import { OpenshellSdkClientManager } from '/@/plugin/openshell-cli/openshell-sdk
 import { OpenshellSdkFileTransfer } from '/@/plugin/openshell-cli/openshell-sdk-file-transfer.js';
 import { OpenShellRegistry } from '/@/plugin/openshell-registry.js';
 import { RagEnvironmentRegistry } from '/@/plugin/rag-environment-registry.js';
+import { RemoteAccessConnectionRegistry } from '/@/plugin/remote-access/remote-access-connection-registry.js';
+import { SandboxPolicyContributorRegistry } from '/@/plugin/remote-access/sandbox-policy-contributor-registry.js';
 import { SchedulerRegistry } from '/@/plugin/scheduler/scheduler-registry.js';
 import { DefaultProviderFactory } from '/@/plugin/secret-manager/default-provider-factory.js';
 import { GcloudAdcProviderFactory } from '/@/plugin/secret-manager/gcloud-adc-provider-factory.js';
@@ -641,6 +643,8 @@ export class PluginSystem {
     container.bind<AgentWorkspaceValidator>(AgentWorkspaceValidator).toSelf().inSingletonScope();
     container.bind<AgentWorkspaceManager>(AgentWorkspaceManager).toSelf().inSingletonScope();
     container.bind<HostPresetRegistry>(HostPresetRegistry).toSelf().inSingletonScope();
+    container.bind<RemoteAccessConnectionRegistry>(RemoteAccessConnectionRegistry).toSelf().inSingletonScope();
+    container.bind<SandboxPolicyContributorRegistry>(SandboxPolicyContributorRegistry).toSelf().inSingletonScope();
     container.bind<AddonRegistry>(AddonRegistry).toSelf().inSingletonScope();
     container.bind<ApiTerminalHandler>(ApiTerminalHandler).toSelf().inSingletonScope();
     container
@@ -764,6 +768,7 @@ export class PluginSystem {
 
     container.get<AddonRegistry>(AddonRegistry).init();
     container.get<HostPresetRegistry>(HostPresetRegistry).init();
+    container.get<RemoteAccessConnectionRegistry>(RemoteAccessConnectionRegistry).init();
 
     const inferenceManager = container.get<InferenceManager>(InferenceManager);
     inferenceManager.init();
