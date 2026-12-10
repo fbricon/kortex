@@ -71,6 +71,17 @@ describe('registerContributor', () => {
     expect(registry.listContributors()).toStrictEqual([]);
   });
 
+  test('disposing a stale registration leaves its replacement in place', () => {
+    const stale = registry.registerContributor('publisher.ade', createContributor('publisher.ade', undefined));
+    stale.dispose();
+    const replacement = createContributor('publisher.ade', { filesystem: { readWrite: ['/dev/pts'] } });
+    registry.registerContributor('publisher.ade', replacement);
+
+    stale.dispose();
+
+    expect(registry.listContributors()).toStrictEqual([replacement]);
+  });
+
   test('rejects an empty id', () => {
     const contributor = { ...createContributor('publisher.ade', undefined), id: '' };
 

@@ -55,11 +55,12 @@ export class SandboxPolicyContributorRegistry {
     }
 
     this.contributors.set(contributor.id, { extensionId, contributor });
-    return Disposable.create(() => this.unregisterContributor(contributor.id));
-  }
-
-  unregisterContributor(id: string): void {
-    this.contributors.delete(id);
+    return Disposable.create(() => {
+      // A stale registration must not remove a contributor that replaced it.
+      if (this.contributors.get(contributor.id)?.contributor === contributor) {
+        this.contributors.delete(contributor.id);
+      }
+    });
   }
 
   listContributors(): ReadonlyArray<SandboxPolicyContributor> {
