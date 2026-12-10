@@ -119,6 +119,30 @@ export class SshConfigDocument {
     return this.#removeMatching(range => matchesIdentity(this.#block(range), identity));
   }
 
+  /**
+   * Removes every block of `sandbox` on `gateway`, whatever workspace it names.
+   * Kaiden reports a deleted sandbox with its gateway and name only (R15), and
+   * there is one workspace today, so the two identify the entry.
+   */
+  removeSandbox(gateway: string, sandbox: string): number {
+    return this.#removeMatching(range => {
+      const proxy = this.#block(range).proxy;
+      return proxy?.identity.gateway === gateway && proxy.identity.sandbox === sandbox;
+    });
+  }
+
+  /** Gateways the file holds entries for, without duplicates, in file order. */
+  gatewayIds(): string[] {
+    const gateways: string[] = [];
+    for (const block of this.blocks()) {
+      const gateway = block.proxy?.identity.gateway;
+      if (gateway !== undefined && !gateways.includes(gateway)) {
+        gateways.push(gateway);
+      }
+    }
+    return gateways;
+  }
+
   /** Removes every block whose `ProxyCommand` targets `gateway`. Returns the number removed. */
   removeGateway(gateway: string): number {
     return this.#removeMatching(range => this.#block(range).proxy?.identity.gateway === gateway);

@@ -208,6 +208,36 @@ test('removes the blocks whose sandbox is gone from a gateway it read successful
   expect(parsed.toString()).toBe(`${block(kept)}\n\n${block(otherGateway)}\n`);
 });
 
+test('removes the blocks of a deleted sandbox on its gateway, whatever workspace they name', () => {
+  const otherWorkspace = entry({ workspace: 'team' });
+  const otherSandbox = entry({ sandbox: 'other-sandbox' });
+  const otherGateway = entry({ gateway: OTHER_GATEWAY });
+  const parsed = document(
+    `${block()}\n\n${block(otherWorkspace)}\n\n${block(otherSandbox)}\n\n${block(otherGateway)}\n`,
+  );
+
+  expect(parsed.removeSandbox(GATEWAY, SANDBOX)).toBe(2);
+
+  expect(parsed.toString()).toBe(`${block(otherSandbox)}\n\n${block(otherGateway)}\n`);
+});
+
+test('removes nothing when no block reaches the deleted sandbox', () => {
+  const parsed = document(`${block()}\n`);
+
+  expect(parsed.removeSandbox(OTHER_GATEWAY, SANDBOX)).toBe(0);
+  expect(parsed.removeSandbox(GATEWAY, 'unknown-sandbox')).toBe(0);
+  expect(parsed.toString()).toBe(`${block()}\n`);
+});
+
+test('reports the gateways the file holds entries for, once each, in file order', () => {
+  const parsed = document(
+    `${block()}\n\n${block(entry({ sandbox: 'second-sandbox' }))}\n\n${block(entry({ gateway: OTHER_GATEWAY }))}\n`,
+  );
+
+  expect(parsed.gatewayIds()).toStrictEqual([GATEWAY, OTHER_GATEWAY]);
+  expect(document('Host other-host\n    User bob\n').gatewayIds()).toStrictEqual([]);
+});
+
 test('keeps a Match subsection when replacing the host block before it', () => {
   const parsed = document(`Host keep-me\n    User bob\n\nMatch host target\n    User sandbox\n`);
 
