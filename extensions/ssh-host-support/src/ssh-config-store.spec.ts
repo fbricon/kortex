@@ -153,6 +153,30 @@ test('removes the entries of sandboxes that are gone from a gateway it read succ
   );
 });
 
+test('removes the entry of a deleted sandbox on its gateway, whatever workspace it names', async () => {
+  await store.enable(entry());
+  await store.enable(entry({ workspace: 'team' }));
+  await store.enable(entry({ sandbox: 'other-sandbox' }));
+
+  await expect(store.removeSandbox(GATEWAY, SANDBOX)).resolves.toBe(2);
+
+  expect(managedConfig()).toBe(`${renderHostBlock(entry({ sandbox: 'other-sandbox' }))}\n`);
+});
+
+test('reports the gateways the managed file holds entries for', async () => {
+  await store.enable(entry());
+  await store.enable(entry({ gateway: OTHER_GATEWAY }));
+
+  await expect(store.gatewayIds()).resolves.toStrictEqual([GATEWAY, OTHER_GATEWAY]);
+});
+
+test('reports an unreadable managed file rather than no gateway', async () => {
+  await store.enable(entry());
+  files.failingPath = PATHS.managedConfig;
+
+  await expect(store.gatewayIds()).rejects.toThrow(/permission denied/);
+});
+
 test('adopts an entry written by an earlier build instead of duplicating it', async () => {
   const legacy = renderHostBlock(entry()).replace(/^Host .*$/m, 'Host openshell-my-sandbox.default.kaiden-local');
   files.files.set(PATHS.managedConfig, `${legacy}\n`);
@@ -205,11 +229,11 @@ test('finds the alias when the managed file has the entry and the user configura
   await expect(store.findAlias(identity())).resolves.toBe('openshell-my-sandbox+kaiden-local.default');
 });
 
-test('finds no alias when the user configuration no longer includes the managed file', async () => {
+test('reports an entry that is not in effect as an error, never as not enabled', async () => {
   await store.enable(entry());
   files.files.set(PATHS.userConfig, 'Host existing\n    User bob\n');
 
-  await expect(store.findAlias(identity())).resolves.toBeUndefined();
+  await expect(store.findAlias(identity())).rejects.toThrow(/not in effect.*does not include/);
 });
 
 test('finds no alias when the managed file or the user configuration does not exist', async () => {

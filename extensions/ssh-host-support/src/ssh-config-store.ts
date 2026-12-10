@@ -90,6 +90,26 @@ export class SshConfigStore {
   }
 
   /**
+   * Removes the blocks of a deleted sandbox on `gateway`. Kaiden reports a
+   * deleted sandbox without a workspace, so the name identifies the entry.
+   * Returns the number removed.
+   */
+  async removeSandbox(gateway: string, sandbox: string): Promise<number> {
+    return this.#serialize(async () => {
+      let removed = 0;
+      await this.#update(this.paths.managedConfig, document => {
+        removed = document.removeSandbox(gateway, sandbox);
+      });
+      return removed;
+    });
+  }
+
+  /** Gateways the managed file holds entries for. Throws when it cannot be read. */
+  async gatewayIds(): Promise<ReadonlyArray<string>> {
+    return this.#serialize(async () => (await this.#read(this.paths.managedConfig)).gatewayIds());
+  }
+
+  /**
    * Removes the blocks of `gateway` whose sandbox is no longer listed. Call it
    * only with a successfully read sandbox list: a failed read proves nothing.
    * Returns the number removed.
@@ -148,10 +168,11 @@ export class SshConfigStore {
 
   /**
    * Alias that reaches `identity`, or `undefined` when the managed file has no
-   * block for it or the user configuration no longer includes that file.
+   * block for it.
    *
-   * Throws when a configuration cannot be read: the details show an error then,
-   * never "not enabled".
+   * Throws when a configuration cannot be read, and when the entry is not in
+   * effect because the user configuration no longer includes the managed file:
+   * the details show an error then, never "not enabled" (R14).
    */
   async findAlias(identity: HostIdentity): Promise<string | undefined> {
     return this.#serialize(async () => {
@@ -160,7 +181,12 @@ export class SshConfigStore {
       if (alias === undefined) {
         return undefined;
       }
-      return (await this.#read(this.paths.userConfig)).includes(this.paths.managedConfig) ? alias : undefined;
+      if (!(await this.#read(this.paths.userConfig)).includes(this.paths.managedConfig)) {
+        throw new Error(
+          `the entry of sandbox "${identity.sandbox}" is not in effect: ${this.paths.userConfig} does not include ${this.paths.managedConfig}`,
+        );
+      }
+      return alias;
     });
   }
 

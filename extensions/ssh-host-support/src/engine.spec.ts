@@ -117,6 +117,14 @@ test('reports a configuration it cannot read as an error, never as not enabled',
   await expect(engine.getState(CONTEXT)).rejects.toThrow(/permission denied/);
 });
 
+test('reports an entry that is not in effect as an error, never as not enabled', async () => {
+  const engine = new SshHostEngine(store, EXECUTABLE);
+  await engine.enable(CONTEXT);
+  files.files.set(PATHS.userConfig, 'Host other-host\n    User bob\n');
+
+  await expect(engine.getState(CONTEXT)).rejects.toThrow(/not in effect/);
+});
+
 test('adopts the entries written by earlier builds', async () => {
   files.files.set(
     PATHS.managedConfig,
