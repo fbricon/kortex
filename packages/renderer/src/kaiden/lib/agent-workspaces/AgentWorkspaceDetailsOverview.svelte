@@ -10,6 +10,7 @@ import {
 import { Icon } from '@podman-desktop/ui-svelte/icons';
 
 import { getAgentIcon } from '/@/kaiden/lib/agent-workspaces/agent-utis';
+import AgentWorkspaceDetailsRemoteAccess from '/@/kaiden/lib/agent-workspaces/AgentWorkspaceDetailsRemoteAccess.svelte';
 import { getModelId } from '/@/kaiden/lib/models/models-utils';
 import { agentInfos } from '/@/kaiden/stores/agents';
 import { catalogModels } from '/@/kaiden/stores/models';
@@ -194,6 +195,9 @@ function formatRelativeTime(ts: string | undefined): string {
         </div>
       </div>
     </div>
+
+    <!-- Remote access Card -->
+    <AgentWorkspaceDetailsRemoteAccess {workspaceSummary} />
 
     <!-- Resources Strip -->
     <div class="flex flex-wrap gap-3">
