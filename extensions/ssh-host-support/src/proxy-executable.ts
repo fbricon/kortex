@@ -28,10 +28,10 @@ const ESCAPED_SINGLE_QUOTE = '\u0027\\\u0027\u0027';
  * The part of Kaiden's OpenShell CLI metadata this extension needs to build a
  * `ProxyCommand`.
  *
- * `fromPath` stands for `CliToolInfo.installationSource === 'path'`, which the
- * public API does not expose yet: a CLI discovered on `PATH` must not be frozen
- * into the configuration. When an executable cannot be resolved, registration
- * is not offered and nothing is written.
+ * `fromPath` stands for `CliToolInfo.installationSource === 'path'`: a CLI
+ * discovered on `PATH` must not be frozen into the configuration. When an
+ * executable cannot be resolved, registration is not offered and nothing is
+ * written.
  */
 export interface ProxyExecutableSource {
   /** Absolute path of the CLI, as reported by Kaiden. */
