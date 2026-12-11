@@ -190,7 +190,6 @@ suite('cli module', () => {
         version: '1.0.1',
         path: '/usr/local/bin/tool-name',
         installationSource: 'external',
-        foundOnPath: true,
       };
       const installer: CliToolInstaller = {
         doInstall: vi.fn(),
@@ -502,7 +501,6 @@ suite('cli module', () => {
         images: {},
         path: '/usr/local/bin/tool-name',
         installationSource: 'external',
-        foundOnPath: true,
       };
       const newCliTool = cliToolRegistry.createCliTool(extensionInfo, options);
       cliToolRegistry.registerInstaller(newCliTool as CliToolImpl, installer);
@@ -520,7 +518,6 @@ suite('cli module', () => {
         images: {},
         path: '/usr/local/bin/tool-name',
         installationSource: 'external',
-        foundOnPath: true,
       };
       const newCliTool = cliToolRegistry.createCliTool(extensionInfo, options);
       cliToolRegistry.registerInstaller(newCliTool as CliToolImpl, installer);

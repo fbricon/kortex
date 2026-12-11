@@ -185,7 +185,6 @@ describe('OpenshellCliManager', () => {
       const createCall = vi.mocked(cli.createCliTool).mock.calls.find(call => call[0].name === 'openshell');
       assert(createCall);
       expect(createCall[0].installationSource).toBe('external');
-      expect(createCall[0].foundOnPath).toBe(true);
     });
 
     test('prefers extension storage over bundled resource when resolution is storage,bundled,system', async () => {
@@ -505,7 +504,6 @@ describe('OpenshellCliManager', () => {
           path: updatedPath,
           version: '0.4.0',
           installationSource: 'external',
-          foundOnPath: undefined,
         }),
       );
       expect(manager.getRegisteredPath()).toBe(updatedPath);
