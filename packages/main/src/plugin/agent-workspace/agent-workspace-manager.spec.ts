@@ -534,7 +534,13 @@ describe('sandbox polling', () => {
     mockSdkListSandboxes(TEST_SDK_REFS.map(ref => ({ ...ref, resourceVersion: `${ref.resourceVersion}0` })));
     expect(serialize(await list(TEST_GATEWAY))).toBe(initial);
 
-    mockSdkListSandboxes([]);
+    // a label the gateway rewrites (version, status) is not displayed and must not refresh the UI
+    mockSdkListSandboxes(
+      TEST_SDK_REFS.map(ref => ({ ...ref, labels: { ...ref.labels, 'openshell.dev/version': '2' } })),
+    );
+    expect(serialize(await list(TEST_GATEWAY))).toBe(initial);
+
+    mockSdkListSandboxes(TEST_SDK_REFS.map(ref => ({ ...ref, phase: 'provisioning' })));
     expect(serialize(await list(TEST_GATEWAY))).not.toBe(initial);
   });
 

@@ -1511,8 +1511,10 @@ export class AgentWorkspaceManager implements Disposable {
       this.openshellGatewayPoller.watch({
         label: 'sandboxes',
         list: gateway => this.listGatewaySandboxes(gateway),
-        // only the fields the list displays: resource_version may change without a visible difference
-        serialize: sandboxes => JSON.stringify(sandboxes.map(s => [s.id, s.name, s.phase, s.labels])),
+        // only the fields the list displays: label values (a version, a status written by the gateway)
+        // and resource_version change without a visible difference
+        serialize: sandboxes =>
+          JSON.stringify(sandboxes.map(s => [s.id, s.name, s.phase, s.sourcePath, s.project, s.addonImages])),
         onChange: () => this.apiSender.send('agent-workspace-update'),
       }),
     );
