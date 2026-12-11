@@ -428,7 +428,7 @@ export class AgentWorkspaceManager implements Disposable {
         workspaceScope: OpenshellWorkspaceDefaults.WORKSPACE,
         sandboxName,
       };
-      const remoteAccess = options.remoteAccess === true && this.remoteAccessConnectionRegistry.canConnect();
+      const remoteAccess = options.remoteAccess === true && this.remoteAccessConnectionRegistry.isAvailable();
       const contribution = remoteAccess
         ? this.sandboxPolicyContributorRegistry.collect(remoteAccessContext)
         : undefined;
@@ -1511,8 +1511,10 @@ export class AgentWorkspaceManager implements Disposable {
       this.openshellGatewayPoller.watch({
         label: 'sandboxes',
         list: gateway => this.listGatewaySandboxes(gateway),
-        // only the fields the list displays: resource_version may change without a visible difference
-        serialize: sandboxes => JSON.stringify(sandboxes.map(s => [s.id, s.name, s.phase, s.labels])),
+        // only the fields the list displays: label values (a version, a status written by the gateway)
+        // and resource_version change without a visible difference
+        serialize: sandboxes =>
+          JSON.stringify(sandboxes.map(s => [s.id, s.name, s.phase, s.sourcePath, s.project, s.addonImages])),
         onChange: () => this.apiSender.send('agent-workspace-update'),
       }),
     );

@@ -45,7 +45,7 @@ export class RemoteAccessConnectionRegistry {
 
   init(): void {
     this.ipcHandle('remote-access:isAvailable', async (): Promise<boolean> => {
-      return this.canConnect();
+      return this.isAvailable();
     });
 
     this.ipcHandle(
@@ -116,7 +116,7 @@ export class RemoteAccessConnectionRegistry {
     return this.registered?.connection;
   }
 
-  canConnect(): boolean {
+  isAvailable(): boolean {
     const registered = this.registered;
     if (!registered) {
       return false;
@@ -132,13 +132,13 @@ export class RemoteAccessConnectionRegistry {
   async getState(context: SandboxContext): Promise<SandboxRemoteAccessState> {
     const registered = this.registered;
     if (!registered) {
-      return { registered: false };
+      return { kind: 'none' };
     }
     try {
       const state = await registered.connection.getState(context);
-      return { registered: true, enabled: state.enabled, connectionString: state.connectionString };
+      return state.enabled ? { kind: 'enabled', connectionString: state.connectionString } : { kind: 'disabled' };
     } catch (err) {
-      return { registered: true, error: err instanceof Error ? err.message : String(err) };
+      return { kind: 'error', error: err instanceof Error ? err.message : String(err) };
     }
   }
 

@@ -31,6 +31,7 @@ export interface SandboxContext {
  * A connection rejection is reported as `error`, so the renderer never sees an IPC rejection.
  */
 export type SandboxRemoteAccessState =
-  | { readonly registered: false }
-  | { readonly registered: true; readonly enabled: boolean; readonly connectionString?: string }
-  | { readonly registered: true; readonly error: string };
+  | { readonly kind: 'none' }
+  | { readonly kind: 'disabled' }
+  | { readonly kind: 'enabled'; readonly connectionString?: string }
+  | { readonly kind: 'error'; readonly error: string };
