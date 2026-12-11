@@ -181,18 +181,18 @@ describe('registerConnection', () => {
   });
 });
 
-describe('canConnect', () => {
+describe('isAvailable', () => {
   test('is false without a connection', () => {
-    expect(registry.canConnect()).toBeFalsy();
+    expect(registry.isAvailable()).toBeFalsy();
   });
 
   test('follows the availability of the registered connection', () => {
     registry.registerConnection(EXTENSION_ID, createConnection({ available: () => false }));
-    expect(registry.canConnect()).toBeFalsy();
+    expect(registry.isAvailable()).toBeFalsy();
 
     registry.unregisterConnection(CONNECTION_ID);
     registry.registerConnection(EXTENSION_ID, createConnection({ available: () => true }));
-    expect(registry.canConnect()).toBeTruthy();
+    expect(registry.isAvailable()).toBeTruthy();
   });
 
   test('is false and reports when availability throws', () => {
@@ -205,14 +205,14 @@ describe('canConnect', () => {
       }),
     );
 
-    expect(registry.canConnect()).toBeFalsy();
+    expect(registry.isAvailable()).toBeFalsy();
     expect(registry.reports).toHaveLength(1);
   });
 });
 
 describe('getState', () => {
   test('is not registered without a connection', async () => {
-    await expect(registry.getState(context)).resolves.toStrictEqual({ registered: false });
+    await expect(registry.getState(context)).resolves.toStrictEqual({ kind: 'none' });
   });
 
   test('maps an enabled state with its connection string', async () => {
@@ -220,11 +220,17 @@ describe('getState', () => {
     registry.registerConnection(EXTENSION_ID, createConnection({ getState }));
 
     await expect(registry.getState(context)).resolves.toStrictEqual({
-      registered: true,
-      enabled: true,
+      kind: 'enabled',
       connectionString: 'ssh sandbox',
     });
     expect(getState).toHaveBeenCalledWith(context);
+  });
+
+  test('maps a disabled state', async () => {
+    const getState = vi.fn().mockResolvedValue({ enabled: false });
+    registry.registerConnection(EXTENSION_ID, createConnection({ getState }));
+
+    await expect(registry.getState(context)).resolves.toStrictEqual({ kind: 'disabled' });
   });
 
   test('turns a rejection into an error', async () => {
@@ -232,7 +238,7 @@ describe('getState', () => {
     registry.registerConnection(EXTENSION_ID, createConnection({ getState }));
 
     await expect(registry.getState(context)).resolves.toStrictEqual({
-      registered: true,
+      kind: 'error',
       error: 'unreadable configuration',
     });
   });
