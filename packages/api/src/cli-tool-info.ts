@@ -34,6 +34,8 @@ export interface CliToolInfo {
   extensionInfo: CliToolExtensionInfo;
   version?: string;
   path?: string;
+  installationSource?: 'extension' | 'external';
+  foundOnPath?: boolean;
   newVersion?: string;
   canUpdate: boolean;
   canInstall: boolean;

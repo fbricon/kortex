@@ -21,7 +21,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { IPCHandle } from '/@/plugin/api.js';
 import type { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
-import type { SandboxRemoteAccessContext } from '/@api/remote-access-info.js';
+import type { SandboxContext } from '/@api/remote-access-info.js';
 
 import { RemoteAccessConnectionRegistry } from './remote-access-connection-registry.js';
 
@@ -31,8 +31,8 @@ const CONNECTION_ID = `${EXTENSION_ID}.ssh`;
 const apiSender: ApiSenderType = { send: vi.fn(), receive: vi.fn() };
 const ipcHandle: IPCHandle = vi.fn();
 
-const context: SandboxRemoteAccessContext = {
-  gatewayId: 'openshell',
+const context: SandboxContext = {
+  gatewayName: 'openshell',
   workspaceScope: 'default',
   sandboxName: 'sandbox',
 };

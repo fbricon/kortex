@@ -17,9 +17,9 @@
  ***********************************************************************/
 
 /** Identifies one sandbox on one OpenShell gateway. */
-export interface SandboxRemoteAccessContext {
+export interface SandboxContext {
   /** Gateway name, as accepted by `--gateway-name`. */
-  readonly gatewayId: string;
+  readonly gatewayName: string;
   /** OpenShell workspace scope, as accepted by `--workspace`. */
   readonly workspaceScope: string;
   /** Sandbox name, as accepted by `--name`. */

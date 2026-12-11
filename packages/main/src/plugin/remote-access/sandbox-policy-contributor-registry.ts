@@ -21,7 +21,7 @@ import { isAbsolute } from 'node:path';
 import type { SandboxPolicyContribution, SandboxPolicyContributor } from '@openkaiden/api';
 import { injectable } from 'inversify';
 
-import type { SandboxRemoteAccessContext } from '/@api/remote-access-info.js';
+import type { SandboxContext } from '/@api/remote-access-info.js';
 
 import { Disposable } from '../types/disposable.js';
 
@@ -67,7 +67,7 @@ export class SandboxPolicyContributorRegistry {
     return Array.from(this.contributors.values(), registered => registered.contributor);
   }
 
-  collect(context: SandboxRemoteAccessContext): SandboxPolicyContribution | undefined {
+  collect(context: SandboxContext): SandboxPolicyContribution | undefined {
     const readOnly: string[] = [];
     const readWrite: string[] = [];
 

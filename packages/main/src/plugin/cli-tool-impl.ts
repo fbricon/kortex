@@ -84,6 +84,10 @@ export class CliToolImpl implements CliTool, Disposable {
     return this._options.installationSource;
   }
 
+  get foundOnPath(): boolean {
+    return this._options.foundOnPath ?? false;
+  }
+
   dispose(): void {
     this.registry.disposeCliTool(this);
   }
@@ -96,7 +100,8 @@ export class CliToolImpl implements CliTool, Disposable {
       markdownDescription: options.markdownDescription ?? this._options.markdownDescription,
       path: options.path ?? this._options.path,
       version: options.version,
-      installationSource: 'extension',
+      installationSource: options.installationSource ?? 'extension',
+      foundOnPath: options.foundOnPath ?? this._options.foundOnPath,
     };
     this._onDidUpdateVersion.fire(options.version);
   }

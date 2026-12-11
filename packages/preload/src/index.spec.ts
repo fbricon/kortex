@@ -175,7 +175,7 @@ describe('collect calls to exposeInMainWorld and ipcRenderer.on and calls initEx
   });
 
   test('reads the remote access state through IPC', async () => {
-    const context = { gatewayId: 'openshell', workspaceScope: 'default', sandboxName: 'sandbox' };
+    const context = { gatewayName: 'openshell', workspaceScope: 'default', sandboxName: 'sandbox' };
     vi.mocked(ipcRenderer.invoke).mockResolvedValue({ result: { registered: false } });
     const state = await getInMainWorld('getRemoteAccessState')(context);
     expect(state).toStrictEqual({ registered: false });
@@ -183,7 +183,7 @@ describe('collect calls to exposeInMainWorld and ipcRenderer.on and calls initEx
   });
 
   test('enables and disables remote access through IPC', async () => {
-    const context = { gatewayId: 'openshell', workspaceScope: 'default', sandboxName: 'sandbox' };
+    const context = { gatewayName: 'openshell', workspaceScope: 'default', sandboxName: 'sandbox' };
     vi.mocked(ipcRenderer.invoke).mockResolvedValue({ result: undefined });
     await getInMainWorld('enableRemoteAccess')(context);
     await getInMainWorld('disableRemoteAccess')(context);

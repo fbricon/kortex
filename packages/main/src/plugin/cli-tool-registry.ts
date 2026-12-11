@@ -155,6 +155,8 @@ export class CliToolRegistry {
         extensionInfo: cliTool.extensionInfo,
         version: cliTool.version,
         path: cliTool.path,
+        installationSource: cliTool.installationSource,
+        foundOnPath: cliTool.foundOnPath,
         newVersion,
         canUpdate,
         canInstall,
@@ -185,6 +187,8 @@ export class CliToolRegistry {
       images: cliTool.images,
       path: cliTool.path,
       version: cliTool.version,
+      installationSource: cliTool.installationSource,
+      foundOnPath: cliTool.foundOnPath,
       extensionInfo: {
         id: cliTool.extensionInfo.id,
         label: cliTool.extensionInfo.label,

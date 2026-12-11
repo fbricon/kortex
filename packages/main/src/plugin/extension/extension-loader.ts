@@ -1823,7 +1823,7 @@ export class ExtensionLoader implements IAsyncDisposable {
       onDidUpdateProfile: (listener, thisArg, disposableArr) => {
         return instance.openShellRegistry.onDidUpdateProfile(listener, thisArg, disposableArr);
       },
-      getGateways(): Promise<ReadonlyArray<string>> {
+      getGatewayNames(): Promise<ReadonlyArray<string>> {
         // The sandbox lifecycle slice exposes the gateway list read from OpenShell; until it lands,
         // report that no read is available instead of resolving an empty list.
         return Promise.reject(new Error('OpenShell gateway discovery is not available yet'));

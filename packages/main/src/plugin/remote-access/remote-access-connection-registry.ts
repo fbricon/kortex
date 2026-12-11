@@ -21,7 +21,7 @@ import { inject, injectable } from 'inversify';
 
 import { IPCHandle } from '/@/plugin/api.js';
 import { ApiSenderType } from '/@api/api-sender/api-sender-type.js';
-import type { SandboxRemoteAccessContext, SandboxRemoteAccessState } from '/@api/remote-access-info.js';
+import type { SandboxContext, SandboxRemoteAccessState } from '/@api/remote-access-info.js';
 
 import { Disposable } from '../types/disposable.js';
 
@@ -50,24 +50,18 @@ export class RemoteAccessConnectionRegistry {
 
     this.ipcHandle(
       'remote-access:getState',
-      async (_listener: unknown, context: SandboxRemoteAccessContext): Promise<SandboxRemoteAccessState> => {
+      async (_listener: unknown, context: SandboxContext): Promise<SandboxRemoteAccessState> => {
         return this.getState(context);
       },
     );
 
-    this.ipcHandle(
-      'remote-access:enable',
-      async (_listener: unknown, context: SandboxRemoteAccessContext): Promise<void> => {
-        await this.enable(context);
-      },
-    );
+    this.ipcHandle('remote-access:enable', async (_listener: unknown, context: SandboxContext): Promise<void> => {
+      await this.enable(context);
+    });
 
-    this.ipcHandle(
-      'remote-access:disable',
-      async (_listener: unknown, context: SandboxRemoteAccessContext): Promise<void> => {
-        await this.disable(context);
-      },
-    );
+    this.ipcHandle('remote-access:disable', async (_listener: unknown, context: SandboxContext): Promise<void> => {
+      await this.disable(context);
+    });
   }
 
   registerConnection(extensionId: string, connection: RemoteAccessConnection): Disposable {
@@ -135,7 +129,7 @@ export class RemoteAccessConnectionRegistry {
     }
   }
 
-  async getState(context: SandboxRemoteAccessContext): Promise<SandboxRemoteAccessState> {
+  async getState(context: SandboxContext): Promise<SandboxRemoteAccessState> {
     const registered = this.registered;
     if (!registered) {
       return { registered: false };
@@ -148,11 +142,11 @@ export class RemoteAccessConnectionRegistry {
     }
   }
 
-  async enable(context: SandboxRemoteAccessContext): Promise<void> {
+  async enable(context: SandboxContext): Promise<void> {
     const registered = this.registered;
     if (!registered) {
       this.report(
-        `Cannot enable remote access for sandbox '${context.sandboxName}' on gateway '${context.gatewayId}': no remote access connection is registered`,
+        `Cannot enable remote access for sandbox '${context.sandboxName}' on gateway '${context.gatewayName}': no remote access connection is registered`,
       );
       return;
     }
@@ -160,7 +154,7 @@ export class RemoteAccessConnectionRegistry {
       await registered.connection.enable(context);
     } catch (err) {
       this.report(
-        `Remote access connection '${registered.connection.id}' failed to enable sandbox '${context.sandboxName}' on gateway '${context.gatewayId}'`,
+        `Remote access connection '${registered.connection.id}' failed to enable sandbox '${context.sandboxName}' on gateway '${context.gatewayName}'`,
         err,
       );
     } finally {
@@ -168,11 +162,11 @@ export class RemoteAccessConnectionRegistry {
     }
   }
 
-  async disable(context: SandboxRemoteAccessContext): Promise<void> {
+  async disable(context: SandboxContext): Promise<void> {
     const registered = this.registered;
     if (!registered) {
       this.report(
-        `Cannot disable remote access for sandbox '${context.sandboxName}' on gateway '${context.gatewayId}': no remote access connection is registered`,
+        `Cannot disable remote access for sandbox '${context.sandboxName}' on gateway '${context.gatewayName}': no remote access connection is registered`,
       );
       return;
     }
@@ -180,7 +174,7 @@ export class RemoteAccessConnectionRegistry {
       await registered.connection.disable(context);
     } catch (err) {
       this.report(
-        `Remote access connection '${registered.connection.id}' failed to disable sandbox '${context.sandboxName}' on gateway '${context.gatewayId}'`,
+        `Remote access connection '${registered.connection.id}' failed to disable sandbox '${context.sandboxName}' on gateway '${context.gatewayName}'`,
         err,
       );
     } finally {

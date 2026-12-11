@@ -5070,7 +5070,7 @@ declare module '@openkaiden/api' {
     export function setValue(key: string, value: any, scope?: 'onboarding' | 'DockerCompatibility'): void;
   }
 
-  export type CliToolInstallationSource = 'extension' | 'external' | 'path';
+  export type CliToolInstallationSource = 'extension' | 'external';
 
   /**
    * Options to create new CliTool instance and register it in Kaiden
@@ -5097,9 +5097,13 @@ declare module '@openkaiden/api' {
      * How the cli tool has been installed
      * - external: it has been installed by the user externally from podman desktop. Its update process is disable.
      * - extension: it has been installed by podman desktop extension. It can be updated
-     * - path: the tool was found in the `PATH`
      */
     installationSource?: CliToolInstallationSource;
+    /**
+     * Whether the binary was found on `PATH` rather than at a fixed path.
+     * Defaults to `false`.
+     */
+    foundOnPath?: boolean;
   }
 
   /**
@@ -5112,6 +5116,8 @@ declare module '@openkaiden/api' {
     images?: ProviderImages;
     path?: string;
     installationSource?: CliToolInstallationSource;
+    /** Whether the binary was found on `PATH` rather than at a fixed path. Defaults to `false`. */
+    foundOnPath?: boolean;
   }
 
   export interface CliToolUpdate {
@@ -5158,6 +5164,8 @@ declare module '@openkaiden/api' {
      * How the binary was found. Defaults to `undefined` when the tool reports no source.
      */
     installationSource?: CliToolInstallationSource;
+    /** Whether the binary was found on `PATH` rather than at a fixed path. Defaults to `false`. */
+    foundOnPath?: boolean;
     extensionInfo: {
       id: string;
       label: string;
@@ -5662,7 +5670,7 @@ declare module '@openkaiden/api' {
   /** Names of the sandboxes Kaiden could read on one gateway after a successful read. */
   export interface SandboxListUpdateEvent {
     /** Gateway name, as accepted by `--gateway-name`. */
-    readonly gatewayId: string;
+    readonly gatewayName: string;
     /** Names of the sandboxes Kaiden could read on that gateway. */
     readonly names: ReadonlyArray<string>;
   }
@@ -5670,7 +5678,7 @@ declare module '@openkaiden/api' {
   /** A sandbox that Kaiden deletes, or that disappears from a successful read. */
   export interface SandboxLifecycleEvent {
     /** Gateway name, as accepted by `--gateway-name`. */
-    readonly gatewayId: string;
+    readonly gatewayName: string;
     /** Sandbox name, as accepted by `--name`. */
     readonly sandboxName: string;
   }
@@ -5691,11 +5699,11 @@ declare module '@openkaiden/api' {
      */
     readonly onDidChange?: Event<void>;
     /** Reads the state shown in the sandbox details. Rejects when remote access is configured but cannot be trusted. */
-    getState(context: SandboxRemoteAccessContext): Promise<RemoteAccessState>;
+    getState(context: SandboxContext): Promise<RemoteAccessState>;
     /** Writes or repairs remote access for the sandbox. Idempotent; never restarts, recreates or modifies the sandbox. */
-    enable(context: SandboxRemoteAccessContext): Promise<void>;
+    enable(context: SandboxContext): Promise<void>;
     /** Removes remote access for the sandbox. Never restarts, recreates or modifies the sandbox. */
-    disable(context: SandboxRemoteAccessContext): Promise<void>;
+    disable(context: SandboxContext): Promise<void>;
   }
 
   /** State of remote access for one sandbox, as shown in the sandbox details. */
@@ -5707,9 +5715,9 @@ declare module '@openkaiden/api' {
   }
 
   /** Identifies one sandbox on one OpenShell gateway. */
-  export interface SandboxRemoteAccessContext {
+  export interface SandboxContext {
     /** Gateway name, as accepted by `--gateway-name`. */
-    readonly gatewayId: string;
+    readonly gatewayName: string;
     /** OpenShell workspace scope, as accepted by `--workspace`. */
     readonly workspaceScope: string;
     /** Sandbox name, as accepted by `--name`. */
@@ -5724,7 +5732,7 @@ declare module '@openkaiden/api' {
     /** Unique contributor id, prefixed with the id of the registering extension. */
     readonly id: string;
     /** Sandbox policy this extension needs. Called once per create enabling remote access; may return `undefined`. */
-    contribute(context: SandboxRemoteAccessContext): SandboxPolicyContribution | undefined;
+    contribute(context: SandboxContext): SandboxPolicyContribution | undefined;
   }
 
   /** Sandbox policy declared by an extension for sandboxes created with remote access. */
@@ -5774,7 +5782,7 @@ declare module '@openkaiden/api' {
   }
 
   export interface OpenShellBaseParams {
-    readonly gatewayId: string;
+    readonly gatewayName: string;
   }
 
   export interface OpenShellSandboxParams extends OpenShellBaseParams {
@@ -5817,7 +5825,7 @@ declare module '@openkaiden/api' {
   export namespace openshell {
     export function registerGateway(gateway: OpenShellGateway): Disposable;
     /** Resolves with the latest gateway names once a read has succeeded, and rejects while none ever has. */
-    export function getGateways(): Promise<ReadonlyArray<string>>;
+    export function getGatewayNames(): Promise<ReadonlyArray<string>>;
     /** Fires whenever the set of gateways changes. Never fires with a reduced set because a refresh failed. */
     export const onDidChangeGateways: Event<ReadonlyArray<string>>;
     /** Fires per gateway after every successful sandbox read, including the first, with the whole set of names. */

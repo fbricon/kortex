@@ -19,12 +19,12 @@
 import type { SandboxPolicyContribution, SandboxPolicyContributor } from '@openkaiden/api';
 import { assert, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import type { SandboxRemoteAccessContext } from '/@api/remote-access-info.js';
+import type { SandboxContext } from '/@api/remote-access-info.js';
 
 import { SandboxPolicyContributorRegistry } from './sandbox-policy-contributor-registry.js';
 
-const context: SandboxRemoteAccessContext = {
-  gatewayId: 'openshell',
+const context: SandboxContext = {
+  gatewayName: 'openshell',
   workspaceScope: 'default',
   sandboxName: 'sandbox',
 };
