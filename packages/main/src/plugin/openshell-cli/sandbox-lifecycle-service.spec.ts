@@ -73,9 +73,9 @@ function reportGatewayChange(gateways: GatewayInfo[]): void {
   changeGateways(gateways);
 }
 
-function reportSandboxes(gatewayName: string, names: string[]): void {
+function reportSandboxes(gatewayName: string, names: string[], readStartedAt = performance.now()): void {
   assert(pollOptions?.onListed);
-  pollOptions.onListed(gateway(gatewayName), names);
+  pollOptions.onListed(gateway(gatewayName), names, readStartedAt);
 }
 
 test('getGateways rejects while no read has ever succeeded', async () => {
@@ -191,6 +191,42 @@ test('deletes are tracked per gateway', () => {
   expect(listener).toHaveBeenCalledExactlyOnceWith({ gatewayId: 'kaiden', sandboxName: 'same' });
 });
 
+test('does not delete a sandbox enabled after the read reporting it began', () => {
+  const listener = vi.fn<(event: SandboxLifecycleEvent) => void>();
+  service.onDidDeleteSandbox(listener);
+
+  // both reads began before the enable: the stale listing reports the old sandbox, the recreated one has not been read yet
+  const readStartedAt = performance.now();
+  reportSandboxes('kaiden', ['one'], readStartedAt);
+  service.notifySandboxEnabled('kaiden', 'one');
+  reportSandboxes('kaiden', [], readStartedAt);
+
+  expect(listener).not.toHaveBeenCalled();
+});
+
+test('deletes a sandbox enabled before the read reporting it began', () => {
+  const listener = vi.fn<(event: SandboxLifecycleEvent) => void>();
+  service.onDidDeleteSandbox(listener);
+
+  reportSandboxes('kaiden', ['one']);
+  service.notifySandboxEnabled('kaiden', 'one');
+  // the read starts after the enable, so the enable is no evidence the sandbox was recreated
+  reportSandboxes('kaiden', [], performance.now());
+
+  expect(listener).toHaveBeenCalledExactlyOnceWith({ gatewayId: 'kaiden', sandboxName: 'one' });
+});
+
+test('does not suppress a deletion with an enable of another sandbox', () => {
+  const listener = vi.fn<(event: SandboxLifecycleEvent) => void>();
+  service.onDidDeleteSandbox(listener);
+
+  const readStartedAt = performance.now();
+  reportSandboxes('kaiden', ['one', 'two'], readStartedAt);
+  service.notifySandboxEnabled('kaiden', 'two');
+  reportSandboxes('kaiden', [], readStartedAt);
+
+  expect(listener).toHaveBeenCalledExactlyOnceWith({ gatewayId: 'kaiden', sandboxName: 'one' });
+});
 test('reports a sandbox Kaiden deletes immediately, then does not report it again on the next read', () => {
   const listener = vi.fn<(event: SandboxLifecycleEvent) => void>();
   service.onDidDeleteSandbox(listener);

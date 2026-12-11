@@ -453,13 +453,21 @@ export class AgentWorkspaceManager implements Disposable {
       // The entry is written only once the policy is in place, so a failed application never registers
       // a sandbox that was cleaned up. An enable failure is reported and never fails the create.
       if (remoteAccess) {
-        try {
-          await this.remoteAccessConnectionRegistry.getConnection()?.enable(remoteAccessContext);
-        } catch (err: unknown) {
-          console.warn(
-            `[AgentWorkspace] unable to enable remote access for workspace "${sandboxName}":`,
-            err instanceof Error ? err.message : String(err),
-          );
+        const connection = this.remoteAccessConnectionRegistry.getConnection();
+        if (connection) {
+          try {
+            await connection.enable(remoteAccessContext);
+            // recorded only after a successful enable, so a failed or skipped one never suppresses a deletion
+            this.sandboxLifecycleService.notifySandboxEnabled(
+              remoteAccessContext.gatewayId,
+              remoteAccessContext.sandboxName,
+            );
+          } catch (err: unknown) {
+            console.warn(
+              `[AgentWorkspace] unable to enable remote access for workspace "${sandboxName}":`,
+              err instanceof Error ? err.message : String(err),
+            );
+          }
         }
       }
 

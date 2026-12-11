@@ -127,8 +127,8 @@ test('reports every successful listing, including the first and unchanged ones',
   await poll([reachableGateway]);
 
   expect(options.onListed).toHaveBeenCalledTimes(2);
-  expect(options.onListed).toHaveBeenNthCalledWith(1, reachableGateway, ['a']);
-  expect(options.onListed).toHaveBeenNthCalledWith(2, reachableGateway, ['a']);
+  expect(options.onListed).toHaveBeenNthCalledWith(1, reachableGateway, ['a'], expect.any(Number));
+  expect(options.onListed).toHaveBeenNthCalledWith(2, reachableGateway, ['a'], expect.any(Number));
   expect(options.onChange).toHaveBeenCalledOnce();
 });
 

@@ -29,8 +29,11 @@ export interface GatewayPollOptions<T> {
   list(gateway: GatewayInfo): Promise<T>;
   /** Serializes a listing; two listings with the same serialization are considered unchanged. */
   serialize(value: T): string;
-  /** Called for every successful listing of a gateway, including the first and unchanged ones. Never called for a failed or skipped listing. */
-  onListed?(gateway: GatewayInfo, value: T): void;
+  /**
+   * Called for every successful listing of a gateway, including the first and unchanged ones. Never called for a failed or skipped listing.
+   * `readStartedAt` is the monotonic time the poll tick started, before anything was listed, so a consumer can order the listing against its own changes.
+   */
+  onListed?(gateway: GatewayInfo, value: T, readStartedAt: number): void;
   /** Called after a poll tick when the listing of any gateway changed. */
   onChange(): void;
 }
@@ -105,6 +108,8 @@ export class OpenshellGatewayPoller {
       return;
     }
     state.inFlight = true;
+    // captured before listing so a consumer can tell a listing that predates its own change from one that follows it
+    const readStartedAt = performance.now();
     try {
       const snapshots = new Map<string, string>();
       const listed: Array<{ gateway: GatewayInfo; value: T }> = [];
@@ -143,7 +148,7 @@ export class OpenshellGatewayPoller {
           return;
         }
         try {
-          options.onListed?.(gateway, value);
+          options.onListed?.(gateway, value, readStartedAt);
         } catch (err: unknown) {
           console.warn(
             `[OpenshellGatewayPoller] unable to report the ${options.label} listing of gateway ${gateway.name}:`,

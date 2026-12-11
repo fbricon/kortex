@@ -167,6 +167,7 @@ const sandboxPolicyContributorRegistry = {
 
 const sandboxLifecycleService = {
   notifySandboxDeleted: vi.fn(),
+  notifySandboxEnabled: vi.fn(),
 } as unknown as SandboxLifecycleService;
 
 const apiSender: ApiSenderType = {
@@ -2791,6 +2792,16 @@ describe('agent session lifecycle', () => {
         });
       });
 
+      test('records the sandbox as enabled only after a successful enable', async () => {
+        await manager.create(remoteOptions);
+
+        const enableOrder = vi.mocked(connection.enable).mock.invocationCallOrder[0];
+        const recordedOrder = vi.mocked(sandboxLifecycleService.notifySandboxEnabled).mock.invocationCallOrder[0];
+        assert(enableOrder !== undefined && recordedOrder !== undefined);
+        expect(enableOrder).toBeLessThan(recordedOrder);
+        expect(sandboxLifecycleService.notifySandboxEnabled).toHaveBeenCalledWith('kaiden', 'my-sandbox');
+      });
+
       test('reads no contribution and enables nothing when the connection is unavailable', async () => {
         vi.mocked(remoteAccessConnectionRegistry.canConnect).mockReturnValue(false);
 
@@ -2798,6 +2809,7 @@ describe('agent session lifecycle', () => {
 
         expect(sandboxPolicyContributorRegistry.collect).not.toHaveBeenCalled();
         expect(connection.enable).not.toHaveBeenCalled();
+        expect(sandboxLifecycleService.notifySandboxEnabled).not.toHaveBeenCalled();
       });
 
       test('ignores the option when it is absent', async () => {
@@ -2805,6 +2817,7 @@ describe('agent session lifecycle', () => {
 
         expect(sandboxPolicyContributorRegistry.collect).not.toHaveBeenCalled();
         expect(connection.enable).not.toHaveBeenCalled();
+        expect(sandboxLifecycleService.notifySandboxEnabled).not.toHaveBeenCalled();
       });
 
       test('does not enable the connection when the policy cannot be applied', async () => {
@@ -2818,6 +2831,7 @@ describe('agent session lifecycle', () => {
         vi.mocked(connection.enable).mockRejectedValue(new Error('cannot write the configuration'));
 
         await expect(manager.create(remoteOptions)).resolves.toEqual({ id: 'my-sandbox' });
+        expect(sandboxLifecycleService.notifySandboxEnabled).not.toHaveBeenCalled();
       });
     });
   });
