@@ -16,6 +16,8 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
+import type { Disposable } from '@openkaiden/api';
+
 import type { ConfigFileSystem } from './config-file-system';
 import type { HostEntry, HostIdentity } from './host-block';
 import { SshConfigDocument } from './ssh-config';
@@ -41,6 +43,8 @@ export interface SshConfigPaths {
 export class SshConfigStore {
   /** Tail of the queue serialising operations on the configuration files. */
   #pending: Promise<unknown> = Promise.resolve();
+  /** Notified after every write the store makes, so a watcher can ignore the change it caused. */
+  #onDidWrite: ((path: string, contents: string) => void) | undefined;
 
   constructor(
     readonly paths: SshConfigPaths,
@@ -50,6 +54,21 @@ export class SshConfigStore {
   /** Path of the managed file, for users who want to inspect it. */
   get managedConfigPath(): string {
     return this.paths.managedConfig;
+  }
+
+  /**
+   * Observes the writes the store makes, with the contents it wrote. A watcher
+   * uses it to tell the extension's own writes from a user editing the files.
+   */
+  onDidWrite(listener: (path: string, contents: string) => void): Disposable {
+    this.#onDidWrite = listener;
+    return {
+      dispose: (): void => {
+        if (this.#onDidWrite === listener) {
+          this.#onDidWrite = undefined;
+        }
+      },
+    };
   }
 
   /**
@@ -203,6 +222,7 @@ export class SshConfigStore {
       return false;
     }
     await this.files.write(path, after);
+    this.#onDidWrite?.(path, after);
     return true;
   }
 

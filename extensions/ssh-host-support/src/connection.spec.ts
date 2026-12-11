@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import type { SandboxRemoteAccessContext } from '@openkaiden/api';
+import type { Disposable, Event, SandboxRemoteAccessContext } from '@openkaiden/api';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import type { ConfigFileSystem } from './config-file-system';
@@ -56,6 +56,29 @@ class InMemoryConfigFileSystem implements ConfigFileSystem {
   }
 }
 
+/** An event a test fires the way Kaiden would, keeping its listeners. */
+class TestEvent<T> {
+  readonly #listeners: Array<(event: T) => void> = [];
+
+  readonly event: Event<T> = (listener: (event: T) => void): Disposable => {
+    this.#listeners.push(listener);
+    return {
+      dispose: (): void => {
+        const index = this.#listeners.indexOf(listener);
+        if (index >= 0) {
+          this.#listeners.splice(index, 1);
+        }
+      },
+    };
+  };
+
+  fire(event: T): void {
+    for (const listener of [...this.#listeners]) {
+      listener(event);
+    }
+  }
+}
+
 let files: InMemoryConfigFileSystem;
 let store: SshConfigStore;
 let source: ProxyExecutableSource | undefined;
@@ -88,6 +111,37 @@ test('is available only while Kaiden resolves an OpenShell CLI', () => {
 test('registers the id of the extension, as core requires', () => {
   expect(connection().id).toBe(CONNECTION_ID);
   expect(CONNECTION_ID.startsWith('kaiden.ssh-host-support.')).toBe(true);
+});
+
+test('reports the CLI and configuration changes that did not come from an operation', () => {
+  const cli = new TestEvent<void>();
+  const config = new TestEvent<void>();
+  const sshHost = new SshHostConnection(store, () => source, reportFailure, {
+    cli: cli.event,
+    config: config.event,
+  });
+  const reported = vi.fn();
+  sshHost.onDidChange(reported);
+
+  cli.fire();
+  config.fire();
+
+  expect(reported).toHaveBeenCalledTimes(2);
+});
+
+test('stops reporting changes once disposed', () => {
+  const cli = new TestEvent<void>();
+  const sshHost = new SshHostConnection(store, () => source, reportFailure, {
+    cli: cli.event,
+    config: new TestEvent<void>().event,
+  });
+  const reported = vi.fn();
+  sshHost.onDidChange(reported);
+
+  sshHost.dispose();
+  cli.fire();
+
+  expect(reported).not.toHaveBeenCalled();
 });
 
 test('reports a sandbox that is not enabled', async () => {

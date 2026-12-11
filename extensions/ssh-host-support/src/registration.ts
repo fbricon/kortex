@@ -19,6 +19,8 @@
 import type { CliToolInfo, Disposable } from '@openkaiden/api';
 import { cli, openshell, remoteAccess, window } from '@openkaiden/api';
 
+import type { ConfigChangeWatcher } from './config-watcher';
+import { ConfigWatcher } from './config-watcher';
 import { type ProxyExecutableResolver, SshHostConnection } from './connection';
 import type { FailureReporter } from './failure';
 import { describeError } from './failure';
@@ -74,6 +76,8 @@ export interface RemoteAccessOptions {
   readonly reportFailure?: FailureReporter;
   /** Sandbox, gateway and CLI events. Defaults to `openshellEvents`. */
   readonly events?: SshHostEvents;
+  /** Watches the managed configuration for external edits. Defaults to a filesystem watcher. */
+  readonly watcher?: ConfigChangeWatcher;
 }
 
 /**
@@ -89,8 +93,13 @@ export async function registerRemoteAccess(options: RemoteAccessOptions): Promis
   const resolveCli = options.resolveCli ?? openshellExecutable;
   const reportFailure = options.reportFailure ?? notifyFailure;
 
-  const connection = new SshHostConnection(options.store, resolveCli, reportFailure);
-  const lifecycle = new SshHostLifecycle(options.store, resolveCli, reportFailure, options.events ?? openshellEvents());
+  const events = options.events ?? openshellEvents();
+  const watcher = options.watcher ?? new ConfigWatcher({ paths: options.store.paths, ownWrites: options.store });
+  const connection = new SshHostConnection(options.store, resolveCli, reportFailure, {
+    cli: events.onDidChangeCli,
+    config: watcher.onDidChange,
+  });
+  const lifecycle = new SshHostLifecycle(options.store, resolveCli, reportFailure, events);
 
   const disposables: Disposable[] = [lifecycle];
   try {
@@ -100,7 +109,11 @@ export async function registerRemoteAccess(options: RemoteAccessOptions): Promis
       `[ssh-host-support] failed to register the remote access connection "${connection.id}": ${describeError(err)}`,
     );
   }
+  // The watcher reports external edits and the connection forwards them; both
+  // are disposed with the lifecycle when the extension deactivates.
+  disposables.push(watcher, connection);
 
+  await watcher.start();
   await lifecycle.start();
   return disposables;
 }

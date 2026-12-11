@@ -16,7 +16,14 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import type { RemoteAccessConnection, RemoteAccessState, SandboxRemoteAccessContext } from '@openkaiden/api';
+import type {
+  Disposable,
+  Event,
+  RemoteAccessConnection,
+  RemoteAccessState,
+  SandboxRemoteAccessContext,
+} from '@openkaiden/api';
+import { EventEmitter } from '@openkaiden/api';
 
 import { SshHostEngine } from './engine';
 import type { FailureReporter } from './failure';
@@ -39,6 +46,18 @@ export const CONNECTION_ID = `${EXTENSION_ID}.ssh`;
 export type ProxyExecutableResolver = () => ProxyExecutableSource | undefined;
 
 /**
+ * What reports a change that did not come from a connection operation: the
+ * OpenShell CLI Kaiden resolves, and the managed configuration edited outside
+ * Kaiden (1.1).
+ */
+export interface SshHostChangeSources {
+  /** Fires when the OpenShell CLI changes, including when it disappears. */
+  readonly cli: Event<void>;
+  /** Fires when either managed configuration file is edited outside Kaiden. */
+  readonly config: Event<void>;
+}
+
+/**
  * The SSH host engine as the connection Kaiden's sandbox details operate.
  *
  * The sandbox context maps one-to-one onto the alias identity: gateway,
@@ -52,15 +71,44 @@ export type ProxyExecutableResolver = () => ProxyExecutableSource | undefined;
  * and then rethrown: core logs the rejection, keeps the action available, and
  * the user still sees why nothing happened (R16).
  */
-export class SshHostConnection implements RemoteAccessConnection {
+export class SshHostConnection implements RemoteAccessConnection, Disposable {
+  readonly #onDidChange = new EventEmitter<void>();
+  readonly #subscriptions: Disposable[] = [];
+
   constructor(
     private readonly store: SshConfigStore,
     private readonly resolveCli: ProxyExecutableResolver,
     private readonly reportFailure: FailureReporter,
-  ) {}
+    changes?: SshHostChangeSources,
+  ) {
+    if (changes) {
+      this.#subscriptions.push(
+        changes.cli(() => this.#onDidChange.fire()),
+        changes.config(() => this.#onDidChange.fire()),
+      );
+    }
+  }
 
   get id(): string {
     return CONNECTION_ID;
+  }
+
+  /**
+   * Reports a CLI or configuration change that did not come from an operation,
+   * so core re-reads availability and state (1.1). Operations are already
+   * followed by core's own refresh, so they do not fire it.
+   */
+  get onDidChange(): Event<void> {
+    return this.#onDidChange.event;
+  }
+
+  /** Stops reporting changes and releases the emitter. */
+  dispose(): void {
+    for (const subscription of this.#subscriptions) {
+      subscription.dispose();
+    }
+    this.#subscriptions.length = 0;
+    this.#onDidChange.dispose();
   }
 
   available(): boolean {

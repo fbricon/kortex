@@ -23,6 +23,7 @@ import { cli, openshell, remoteAccess } from '@openkaiden/api';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import type { ConfigFileSystem } from './config-file-system';
+import type { ConfigChangeWatcher } from './config-watcher';
 import { CONNECTION_ID } from './connection';
 import type { FailureReporter } from './failure';
 import { renderHostBlock, WORKSPACE } from './host-block';
@@ -80,12 +81,53 @@ function inertEvents(gatewayIds: ReadonlyArray<string> = [GATEWAY]): SshHostEven
   };
 }
 
-vi.mock(import('@openkaiden/api'));
+/** An event a test fires the way Kaiden would, keeping its listeners. */
+class TestEvent<T> {
+  readonly #listeners: Array<(event: T) => void> = [];
+
+  readonly event: Event<T> = (listener: (event: T) => void): Disposable => {
+    this.#listeners.push(listener);
+    return {
+      dispose: (): void => {
+        const index = this.#listeners.indexOf(listener);
+        if (index >= 0) {
+          this.#listeners.splice(index, 1);
+        }
+      },
+    };
+  };
+
+  fire(event: T): void {
+    for (const listener of [...this.#listeners]) {
+      listener(event);
+    }
+  }
+}
+
+/** Stands in for the filesystem watcher: tests never watch the real directories. */
+class TestWatcher implements ConfigChangeWatcher {
+  readonly changes = new TestEvent<void>();
+  started = false;
+  disposed = false;
+
+  get onDidChange(): Event<void> {
+    return this.changes.event;
+  }
+
+  async start(): Promise<void> {
+    this.started = true;
+  }
+
+  dispose(): void {
+    this.disposed = true;
+  }
+}
 
 let files: InMemoryConfigFileSystem;
 let store: SshConfigStore;
 let reportFailure: FailureReporter;
 let registeredDisposable: Disposable;
+let watcher: TestWatcher;
 
 function managedConfig(): string | undefined {
   return files.files.get(PATHS.managedConfig);
@@ -99,22 +141,24 @@ beforeEach(() => {
   registeredDisposable = { dispose: vi.fn() };
   vi.mocked(remoteAccess.registerConnection).mockReturnValue(registeredDisposable);
   vi.mocked(cli.getCliTool).mockReturnValue(TOOL);
+  watcher = new TestWatcher();
 });
 
 test('registers the connection of the extension with the CLI Kaiden resolves', async () => {
-  const disposables = await registerRemoteAccess({ store, reportFailure, events: inertEvents() });
+  const disposables = await registerRemoteAccess({ store, reportFailure, events: inertEvents(), watcher });
 
   const connection = vi.mocked(remoteAccess.registerConnection).mock.calls[0]?.[0];
   assert(connection);
   expect(connection.id).toBe(CONNECTION_ID);
   expect(connection.id.startsWith('kaiden.ssh-host-support.')).toBe(true);
   expect(connection.available()).toBe(true);
-  expect(disposables).toHaveLength(2);
+  expect(watcher.started).toBe(true);
+  expect(disposables).toHaveLength(4);
   expect(disposables[1]).toBe(registeredDisposable);
 });
 
 test('is unavailable without a CLI, and writes a bare openshell for one found on PATH', async () => {
-  await registerRemoteAccess({ store, reportFailure, events: inertEvents() });
+  await registerRemoteAccess({ store, reportFailure, events: inertEvents(), watcher });
   const connection = vi.mocked(remoteAccess.registerConnection).mock.calls[0]?.[0];
   assert(connection);
 
@@ -135,7 +179,7 @@ test('adopts the entries of earlier builds once the connection is registered', a
   }).replace(/^Host .*$/m, 'Host openshell-my-sandbox.default.kaiden-local');
   files.files.set(PATHS.managedConfig, `${legacy}\n`);
 
-  await registerRemoteAccess({ store, reportFailure, events: inertEvents() });
+  await registerRemoteAccess({ store, reportFailure, events: inertEvents(), watcher });
 
   expect(managedConfig()).toContain('Host openshell-my-sandbox+kaiden-local.default');
 });
@@ -152,13 +196,52 @@ test('reports a failed registration and still adopts what the extension owns', a
   }).replace(/^Host .*$/m, 'Host openshell-my-sandbox.default.kaiden-local');
   files.files.set(PATHS.managedConfig, `${legacy}\n`);
 
-  await expect(registerRemoteAccess({ store, reportFailure, events: inertEvents() })).resolves.toHaveLength(1);
+  await expect(registerRemoteAccess({ store, reportFailure, events: inertEvents(), watcher })).resolves.toHaveLength(3);
 
   expect(reportFailure).toHaveBeenCalledWith(
     expect.stringContaining('failed to register the remote access connection'),
   );
   expect(reportFailure).toHaveBeenCalledWith(expect.stringContaining('already registered'));
   expect(managedConfig()).toContain('Host openshell-my-sandbox+kaiden-local.default');
+});
+
+test('reports a CLI or configuration change that did not come from an operation', async () => {
+  const cliChange = new TestEvent<void>();
+  const events = { ...inertEvents(), onDidChangeCli: cliChange.event };
+
+  await registerRemoteAccess({ store, reportFailure, events, watcher });
+
+  const connection = vi.mocked(remoteAccess.registerConnection).mock.calls[0]?.[0];
+  assert(connection);
+  assert(connection.onDidChange);
+  const reported = vi.fn();
+  connection.onDidChange(reported);
+
+  cliChange.fire();
+  watcher.changes.fire();
+
+  expect(reported).toHaveBeenCalledTimes(2);
+});
+
+test('disposes the watcher and stops reporting changes when the extension deactivates', async () => {
+  const cliChange = new TestEvent<void>();
+  const events = { ...inertEvents(), onDidChangeCli: cliChange.event };
+  const disposables = await registerRemoteAccess({ store, reportFailure, events, watcher });
+
+  const connection = vi.mocked(remoteAccess.registerConnection).mock.calls[0]?.[0];
+  assert(connection);
+  assert(connection.onDidChange);
+  const reported = vi.fn();
+  connection.onDidChange(reported);
+
+  for (const disposable of disposables) {
+    disposable.dispose();
+  }
+  cliChange.fire();
+  watcher.changes.fire();
+
+  expect(watcher.disposed).toBe(true);
+  expect(reported).not.toHaveBeenCalled();
 });
 
 test('forwards the OpenShell gateway and CLI events of core', async () => {
