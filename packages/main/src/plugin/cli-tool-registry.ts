@@ -19,6 +19,7 @@
 import type {
   CliTool,
   CliToolInfo as CliToolInfoApi,
+  CliToolInstallationSource,
   CliToolInstaller,
   CliToolOptions,
   CliToolSelectUpdate,
@@ -90,6 +91,9 @@ export class CliToolRegistry {
   }
 
   async installCliTool(id: string, logger: Logger): Promise<void> {
+    if (!this.canManage(id)) {
+      return;
+    }
     const cliToolInstaller = this.cliToolsInstaller.get(id);
     if (cliToolInstaller) {
       await cliToolInstaller.doInstall(logger);
@@ -97,6 +101,9 @@ export class CliToolRegistry {
   }
 
   async uninstallCliTool(id: string, logger: Logger): Promise<void> {
+    if (!this.canManage(id)) {
+      return;
+    }
     const cliToolInstaller = this.cliToolsInstaller.get(id);
     if (cliToolInstaller) {
       await cliToolInstaller.doUninstall(logger);
@@ -136,8 +143,8 @@ export class CliToolRegistry {
   getCliToolInfos(): CliToolInfo[] {
     return Array.from(this.cliTools.values()).map(cliTool => {
       const installer = this.cliToolsInstaller.get(cliTool.id);
-      // if the installer has been registered and the source is different from external enable install/uninstall
-      const canInstall = !!installer && cliTool.installationSource !== 'external';
+      // an installer is offered only for a binary Kaiden owns: a PATH hit or the configured external one is the user's
+      const canInstall = !!installer && this.isManageableSource(cliTool.installationSource);
 
       const updater = this.cliToolsUpdater.get(cliTool.id);
       // if updater is the one with a default version that the tool will use to get updated we use it
@@ -176,6 +183,17 @@ export class CliToolRegistry {
     return Array.from(this.cliTools.values()).map(cliTool => {
       return this.convertToCliToolInfo(cliTool);
     });
+  }
+
+  // Kaiden installs and uninstalls only the binary it owns. A PATH hit ('path') and the binary configured
+  // in openshell.binary.path ('external') belong to the user; an unknown source keeps its current behaviour.
+  private isManageableSource(installationSource: CliToolInstallationSource | undefined): boolean {
+    return installationSource !== 'external' && installationSource !== 'path';
+  }
+
+  private canManage(id: string): boolean {
+    const cliTool = this.cliTools.get(id);
+    return !cliTool || this.isManageableSource(cliTool.installationSource);
   }
 
   private convertToCliToolInfo(cliTool: CliTool): CliToolInfoApi {

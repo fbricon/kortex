@@ -181,6 +181,51 @@ suite('cli module', () => {
         version: newCliTool.version,
       });
     });
+    test('CLI Tool registry does not offer install or uninstall for a binary found on PATH', () => {
+      const options: CliToolOptions = {
+        name: 'tool-name',
+        displayName: 'tool-display-name',
+        markdownDescription: 'markdown description',
+        images: {},
+        version: '1.0.1',
+        path: '/usr/local/bin/tool-name',
+        installationSource: 'path',
+      };
+      const installer: CliToolInstaller = {
+        doInstall: vi.fn(),
+        selectVersion: vi.fn(),
+        doUninstall: vi.fn(),
+      };
+      const newCliTool = cliToolRegistry.createCliTool(extensionInfo, options);
+      cliToolRegistry.registerInstaller(newCliTool as CliToolImpl, installer);
+
+      const infoList = cliToolRegistry.getCliToolInfos();
+
+      expect(infoList[0]).toMatchObject({ canInstall: false });
+    });
+
+    test('CLI Tool registry keeps offering install and uninstall for the binary it installed itself', () => {
+      const options: CliToolOptions = {
+        name: 'tool-name',
+        displayName: 'tool-display-name',
+        markdownDescription: 'markdown description',
+        images: {},
+        version: '1.0.1',
+        path: '/usr/local/bin/tool-name',
+        installationSource: 'extension',
+      };
+      const installer: CliToolInstaller = {
+        doInstall: vi.fn(),
+        selectVersion: vi.fn(),
+        doUninstall: vi.fn(),
+      };
+      const newCliTool = cliToolRegistry.createCliTool(extensionInfo, options);
+      cliToolRegistry.registerInstaller(newCliTool as CliToolImpl, installer);
+
+      const infoList = cliToolRegistry.getCliToolInfos();
+
+      expect(infoList[0]).toMatchObject({ canInstall: true });
+    });
   });
 
   suite('dispose CliTool', () => {
@@ -446,6 +491,40 @@ suite('cli module', () => {
       await cliToolRegistry.uninstallCliTool(newCliTool.id, {} as Logger);
       expect(uninstallMock).toBeCalled();
       expect(uninstallCliMock).toBeCalled();
+    });
+
+    test('check install is not called for a binary found on PATH', async () => {
+      const options: CliToolOptions = {
+        name: 'tool-name',
+        displayName: 'tool-display-name',
+        markdownDescription: 'markdown description',
+        images: {},
+        path: '/usr/local/bin/tool-name',
+        installationSource: 'path',
+      };
+      const newCliTool = cliToolRegistry.createCliTool(extensionInfo, options);
+      cliToolRegistry.registerInstaller(newCliTool as CliToolImpl, installer);
+
+      await cliToolRegistry.installCliTool(newCliTool.id, {} as Logger);
+
+      expect(installMock).not.toBeCalled();
+    });
+
+    test('check uninstall is not called for a binary found on PATH', async () => {
+      const options: CliToolOptions = {
+        name: 'tool-name',
+        displayName: 'tool-display-name',
+        markdownDescription: 'markdown description',
+        images: {},
+        path: '/usr/local/bin/tool-name',
+        installationSource: 'path',
+      };
+      const newCliTool = cliToolRegistry.createCliTool(extensionInfo, options);
+      cliToolRegistry.registerInstaller(newCliTool as CliToolImpl, installer);
+
+      await cliToolRegistry.uninstallCliTool(newCliTool.id, {} as Logger);
+
+      expect(uninstallMock).not.toBeCalled();
     });
   });
 
