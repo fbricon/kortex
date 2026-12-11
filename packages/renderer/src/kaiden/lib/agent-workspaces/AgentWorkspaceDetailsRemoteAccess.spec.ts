@@ -33,7 +33,7 @@ const workspaceSummary: SandboxInfoWithGateway = {
   phase: 'Ready',
 };
 
-const context = { gatewayId: 'kaiden-local', workspaceScope: 'default', sandboxName: 'api-refactor' };
+const context = { gatewayName: 'kaiden-local', workspaceScope: 'default', sandboxName: 'api-refactor' };
 
 beforeAll(() => {
   Object.defineProperty(window, 'events', { value: { receive: vi.fn() }, configurable: true });

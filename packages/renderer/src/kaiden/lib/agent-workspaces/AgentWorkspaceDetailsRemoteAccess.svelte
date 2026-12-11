@@ -8,7 +8,7 @@ import type { SandboxInfoWithGateway } from '/@/kaiden/stores/openshell-sandboxe
 import { remoteAccessAvailable } from '/@/kaiden/stores/remote-access';
 
 import {
-  buildSandboxRemoteAccessContext,
+  buildSandboxContext,
   getRemoteAccessAction,
   loadRemoteAccessView,
   REMOTE_ACCESS_DISABLE_LABEL,
@@ -40,7 +40,7 @@ $effect(() => {
 });
 
 const request = $derived({
-  gatewayId: workspaceSummary?.gatewayName ?? '',
+  gatewayName: workspaceSummary?.gatewayName ?? '',
   sandboxName: workspaceSummary?.name ?? '',
   revision,
 });
@@ -50,7 +50,7 @@ const request = $derived({
 const viewPromise = $derived(loadRemoteAccessView(request));
 
 async function run(selected: RemoteAccessAction): Promise<void> {
-  const context = buildSandboxRemoteAccessContext(request.gatewayId, request.sandboxName);
+  const context = buildSandboxContext(request.gatewayName, request.sandboxName);
   busy = true;
   actionError = undefined;
   try {
@@ -63,7 +63,7 @@ async function run(selected: RemoteAccessAction): Promise<void> {
     // The extension reports its own failures; this only covers a broken call, and the action stays available.
     actionError = err instanceof Error ? err.message : String(err);
     console.error(
-      `Failed to ${selected} remote access for sandbox '${request.sandboxName}' on gateway '${request.gatewayId}'`,
+      `Failed to ${selected} remote access for sandbox '${request.sandboxName}' on gateway '${request.gatewayName}'`,
       err,
     );
   } finally {

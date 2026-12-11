@@ -21,7 +21,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { SandboxRemoteAccessState } from '/@api/remote-access-info';
 
 import {
-  buildSandboxRemoteAccessContext,
+  buildSandboxContext,
   getRemoteAccessAction,
   loadRemoteAccessView,
   SANDBOX_WORKSPACE_SCOPE,
@@ -32,10 +32,10 @@ beforeEach(() => {
   vi.resetAllMocks();
 });
 
-describe('buildSandboxRemoteAccessContext', () => {
+describe('buildSandboxContext', () => {
   test('sends the gateway, the sandbox name and the default workspace', () => {
-    expect(buildSandboxRemoteAccessContext('kaiden-local', 'my-sandbox')).toStrictEqual({
-      gatewayId: 'kaiden-local',
+    expect(buildSandboxContext('kaiden-local', 'my-sandbox')).toStrictEqual({
+      gatewayName: 'kaiden-local',
       workspaceScope: SANDBOX_WORKSPACE_SCOPE,
       sandboxName: 'my-sandbox',
     });
@@ -110,13 +110,13 @@ describe('loadRemoteAccessView', () => {
     });
 
     const view = await loadRemoteAccessView({
-      gatewayId: 'kaiden-local',
+      gatewayName: 'kaiden-local',
       sandboxName: 'api-refactor',
       revision: 0,
     });
 
     expect(window.getRemoteAccessState).toHaveBeenCalledWith({
-      gatewayId: 'kaiden-local',
+      gatewayName: 'kaiden-local',
       workspaceScope: 'default',
       sandboxName: 'api-refactor',
     });
@@ -131,7 +131,7 @@ describe('loadRemoteAccessView', () => {
     vi.mocked(window.getRemoteAccessState).mockResolvedValue(state);
 
     await expect(
-      loadRemoteAccessView({ gatewayId: 'openshell', sandboxName: 'sandbox', revision: 3 }),
+      loadRemoteAccessView({ gatewayName: 'openshell', sandboxName: 'sandbox', revision: 3 }),
     ).resolves.toStrictEqual({ kind: 'error', error: 'the managed file is missing' });
   });
 
@@ -139,12 +139,12 @@ describe('loadRemoteAccessView', () => {
     vi.mocked(window.getRemoteAccessState).mockRejectedValue(new Error('no handler registered'));
 
     await expect(
-      loadRemoteAccessView({ gatewayId: 'openshell', sandboxName: 'sandbox', revision: 0 }),
+      loadRemoteAccessView({ gatewayName: 'openshell', sandboxName: 'sandbox', revision: 0 }),
     ).resolves.toStrictEqual({ kind: 'error', error: 'no handler registered' });
   });
 
   test('hides the section without calling the IPC when the sandbox is not resolved yet', async () => {
-    await expect(loadRemoteAccessView({ gatewayId: '', sandboxName: '', revision: 0 })).resolves.toStrictEqual({
+    await expect(loadRemoteAccessView({ gatewayName: '', sandboxName: '', revision: 0 })).resolves.toStrictEqual({
       kind: 'hidden',
     });
     expect(window.getRemoteAccessState).not.toHaveBeenCalled();

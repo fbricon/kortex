@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import type { SandboxRemoteAccessContext, SandboxRemoteAccessState } from '/@api/remote-access-info';
+import type { SandboxContext, SandboxRemoteAccessState } from '/@api/remote-access-info';
 
 /**
  * The only OpenShell workspace Kaiden creates sandboxes in.
@@ -65,15 +65,15 @@ export type RemoteAccessView =
 /** Identifies the sandbox whose state the details read. */
 export interface SandboxRemoteAccessRequest {
   /** Gateway name, as accepted by `--gateway-name`. */
-  readonly gatewayId: string;
+  readonly gatewayName: string;
   /** Sandbox name, as accepted by `--name`. */
   readonly sandboxName: string;
   /** Bumped by the caller on every `remote-access-update` so the state is read live (R3). */
   readonly revision: number;
 }
 
-export function buildSandboxRemoteAccessContext(gatewayId: string, sandboxName: string): SandboxRemoteAccessContext {
-  return { gatewayId, workspaceScope: SANDBOX_WORKSPACE_SCOPE, sandboxName };
+export function buildSandboxContext(gatewayName: string, sandboxName: string): SandboxContext {
+  return { gatewayName, workspaceScope: SANDBOX_WORKSPACE_SCOPE, sandboxName };
 }
 
 /** Maps the IPC result to the details view: never `not-enabled` for an error, never a section without a provider. */
@@ -112,17 +112,15 @@ export function getRemoteAccessAction(view: RemoteAccessView, available: boolean
  * reports an error instead of disappearing.
  */
 export async function loadRemoteAccessView(request: SandboxRemoteAccessRequest): Promise<RemoteAccessView> {
-  if (request.gatewayId === '' || request.sandboxName === '') {
+  if (request.gatewayName === '' || request.sandboxName === '') {
     return { kind: 'hidden' };
   }
   try {
-    const state = await window.getRemoteAccessState(
-      buildSandboxRemoteAccessContext(request.gatewayId, request.sandboxName),
-    );
+    const state = await window.getRemoteAccessState(buildSandboxContext(request.gatewayName, request.sandboxName));
     return toRemoteAccessView(state);
   } catch (err: unknown) {
     console.error(
-      `Failed to read remote access state for sandbox '${request.sandboxName}' on gateway '${request.gatewayId}'`,
+      `Failed to read remote access state for sandbox '${request.sandboxName}' on gateway '${request.gatewayName}'`,
       err,
     );
     return { kind: 'error', error: err instanceof Error ? err.message : String(err) };
