@@ -124,8 +124,8 @@ export class SshConfigStore {
   }
 
   /** Gateways the managed file holds entries for. Throws when it cannot be read. */
-  async gatewayIds(): Promise<ReadonlyArray<string>> {
-    return this.#serialize(async () => (await this.#read(this.paths.managedConfig)).gatewayIds());
+  async gatewayNames(): Promise<ReadonlyArray<string>> {
+    return this.#serialize(async () => (await this.#read(this.paths.managedConfig)).gatewayNames());
   }
 
   /**

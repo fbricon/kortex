@@ -167,14 +167,14 @@ test('reports the gateways the managed file holds entries for', async () => {
   await store.enable(entry());
   await store.enable(entry({ gateway: OTHER_GATEWAY }));
 
-  await expect(store.gatewayIds()).resolves.toStrictEqual([GATEWAY, OTHER_GATEWAY]);
+  await expect(store.gatewayNames()).resolves.toStrictEqual([GATEWAY, OTHER_GATEWAY]);
 });
 
 test('reports an unreadable managed file rather than no gateway', async () => {
   await store.enable(entry());
   files.failingPath = PATHS.managedConfig;
 
-  await expect(store.gatewayIds()).rejects.toThrow(/permission denied/);
+  await expect(store.gatewayNames()).rejects.toThrow(/permission denied/);
 });
 
 test('adopts an entry written by an earlier build instead of duplicating it', async () => {

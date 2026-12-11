@@ -78,7 +78,7 @@ export class SshHostLifecycle implements Disposable {
     this.#listeners.push(
       this.events.onDidUpdateSandboxes(event => this.#track(() => this.handleSandboxList(event))),
       this.events.onDidDeleteSandbox(event => this.#track(() => this.handleSandboxDeleted(event))),
-      this.events.onDidChangeGateways(gatewayIds => this.#track(() => this.handleGatewayChange(gatewayIds))),
+      this.events.onDidChangeGateways(gatewayNames => this.#track(() => this.handleGatewayChange(gatewayNames))),
       this.events.onDidChangeCli(() => this.#track(() => this.rewriteExecutable())),
     );
 
@@ -139,16 +139,16 @@ export class SshHostLifecycle implements Disposable {
    * just read. Only the first read of a gateway is reconciled (R15).
    */
   async handleSandboxList(event: SandboxListUpdateEvent): Promise<void> {
-    if (this.#readGateways.has(event.gatewayId)) {
+    if (this.#readGateways.has(event.gatewayName)) {
       return;
     }
-    this.#readGateways.add(event.gatewayId);
+    this.#readGateways.add(event.gatewayName);
     try {
-      const removed = await this.store.retainGatewaySandboxes(event.gatewayId, event.names);
-      this.#logRemoval(removed, `sandboxes gone from gateway "${event.gatewayId}"`);
+      const removed = await this.store.retainGatewaySandboxes(event.gatewayName, event.names);
+      this.#logRemoval(removed, `sandboxes gone from gateway "${event.gatewayName}"`);
     } catch (err: unknown) {
       await this.reportFailure(
-        `[ssh-host-support] failed to remove the SSH host entries of sandboxes gone from gateway "${event.gatewayId}": ${describeError(err)}`,
+        `[ssh-host-support] failed to remove the SSH host entries of sandboxes gone from gateway "${event.gatewayName}": ${describeError(err)}`,
       );
     }
   }
@@ -156,18 +156,18 @@ export class SshHostLifecycle implements Disposable {
   /** Removes the entry of a sandbox Kaiden deleted or saw disappear (R15). */
   async handleSandboxDeleted(event: SandboxLifecycleEvent): Promise<void> {
     try {
-      const removed = await this.store.removeSandbox(event.gatewayId, event.sandboxName);
-      this.#logRemoval(removed, `sandbox "${event.sandboxName}" on gateway "${event.gatewayId}"`);
+      const removed = await this.store.removeSandbox(event.gatewayName, event.sandboxName);
+      this.#logRemoval(removed, `sandbox "${event.sandboxName}" on gateway "${event.gatewayName}"`);
     } catch (err: unknown) {
       await this.reportFailure(
-        `[ssh-host-support] failed to remove the SSH host entry of sandbox "${event.sandboxName}" on gateway "${event.gatewayId}": ${describeError(err)}`,
+        `[ssh-host-support] failed to remove the SSH host entry of sandbox "${event.sandboxName}" on gateway "${event.gatewayName}": ${describeError(err)}`,
       );
     }
   }
 
   /** Removes every entry of a gateway that left the set of gateways Kaiden knows. */
-  async handleGatewayChange(gatewayIds: ReadonlyArray<string>): Promise<void> {
-    await this.#removeGatewaysOutside(gatewayIds);
+  async handleGatewayChange(gatewayNames: ReadonlyArray<string>): Promise<void> {
+    await this.#removeGatewaysOutside(gatewayNames);
   }
 
   /** Removes the entries of gateways Kaiden no longer lists, keeping the others. */
@@ -186,7 +186,7 @@ export class SshHostLifecycle implements Disposable {
   async #removeGatewaysOutside(known: ReadonlyArray<string>): Promise<void> {
     let gateways: ReadonlyArray<string>;
     try {
-      gateways = await this.store.gatewayIds();
+      gateways = await this.store.gatewayNames();
     } catch (err: unknown) {
       await this.reportFailure(
         `[ssh-host-support] failed to read the SSH configuration in ${this.store.managedConfigPath}: ${describeError(err)}`,

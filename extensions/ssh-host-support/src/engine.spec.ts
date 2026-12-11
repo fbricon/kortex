@@ -19,7 +19,7 @@
 import { beforeEach, expect, test } from 'vitest';
 
 import type { ConfigFileSystem } from './config-file-system';
-import { type SandboxRemoteAccessContext, SshHostEngine } from './engine';
+import { type SandboxContext, SshHostEngine } from './engine';
 import { renderHostBlock, WORKSPACE } from './host-block';
 import { type SshConfigPaths, SshConfigStore } from './ssh-config-store';
 
@@ -47,7 +47,7 @@ class InMemoryConfigFileSystem implements ConfigFileSystem {
   }
 }
 
-const CONTEXT: SandboxRemoteAccessContext = { gatewayId: GATEWAY, workspaceScope: WORKSPACE, sandboxName: SANDBOX };
+const CONTEXT: SandboxContext = { gatewayName: GATEWAY, workspaceScope: WORKSPACE, sandboxName: SANDBOX };
 
 let files: InMemoryConfigFileSystem;
 let store: SshConfigStore;

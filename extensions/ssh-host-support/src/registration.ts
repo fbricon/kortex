@@ -43,13 +43,13 @@ export function openshellExecutable(): ProxyExecutableSource | undefined {
   if (tool?.path === undefined) {
     return undefined;
   }
-  return { path: tool.path, fromPath: tool.installationSource === 'path' };
+  return { path: tool.path, fromPath: tool.foundOnPath === true };
 }
 
 /** Kaiden's sandbox, gateway and CLI operations, as the lifecycle consumes them. */
 export function openshellEvents(): SshHostEvents {
   return {
-    gateways: () => openshell.getGateways(),
+    gateways: () => openshell.getGatewayNames(),
     onDidChangeGateways: openshell.onDidChangeGateways,
     onDidUpdateSandboxes: openshell.onDidUpdateSandboxes,
     onDidDeleteSandbox: openshell.onDidDeleteSandbox,

@@ -28,7 +28,7 @@ const ESCAPED_SINGLE_QUOTE = '\u0027\\\u0027\u0027';
  * The part of Kaiden's OpenShell CLI metadata this extension needs to build a
  * `ProxyCommand`.
  *
- * `fromPath` stands for `CliToolInfo.installationSource === 'path'`: a CLI
+ * `fromPath` stands for `CliToolInfo.foundOnPath === true`: a CLI
  * discovered on `PATH` must not be frozen into the configuration. When an
  * executable cannot be resolved, registration is not offered and nothing is
  * written.

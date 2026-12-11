@@ -164,16 +164,16 @@ test('removes nothing when no gateway read has succeeded yet', async () => {
 test('removes, on the first sandbox list read, the entries of the sandboxes it no longer lists', async () => {
   files.files.set(PATHS.managedConfig, `${block(SANDBOX)}\n`);
 
-  await lifecycle.handleSandboxList({ gatewayId: GATEWAY, names: ['another-sandbox'] });
+  await lifecycle.handleSandboxList({ gatewayName: GATEWAY, names: ['another-sandbox'] });
 
   expect(managedConfig()).toBe('');
 });
 
 test('reconciles a gateway only on its first sandbox list read, so a later create is not undone', async () => {
-  await lifecycle.handleSandboxList({ gatewayId: GATEWAY, names: [SANDBOX] });
+  await lifecycle.handleSandboxList({ gatewayName: GATEWAY, names: [SANDBOX] });
   files.files.set(PATHS.managedConfig, `${block(SANDBOX)}\n`);
 
-  await lifecycle.handleSandboxList({ gatewayId: GATEWAY, names: [] });
+  await lifecycle.handleSandboxList({ gatewayName: GATEWAY, names: [] });
 
   expect(managedConfig()).toBe(`${block(SANDBOX)}\n`);
 });
@@ -189,7 +189,7 @@ test('keeps the sandbox entries of a gateway whose list was never read', async (
 test('removes the entry of a deleted sandbox on its gateway only', async () => {
   files.files.set(PATHS.managedConfig, `${block(SANDBOX)}\n\n${block(SANDBOX, OTHER_GATEWAY)}\n`);
 
-  await lifecycle.handleSandboxDeleted({ gatewayId: GATEWAY, sandboxName: SANDBOX });
+  await lifecycle.handleSandboxDeleted({ gatewayName: GATEWAY, sandboxName: SANDBOX });
 
   expect(managedConfig()).toBe(`${block(SANDBOX, OTHER_GATEWAY)}\n`);
 });
@@ -220,7 +220,7 @@ test('rewrites the entries when the OpenShell CLI changes, and leaves them alone
 test('reports a cleanup failure with the sandbox and the cause, and never throws', async () => {
   files.failingPath = PATHS.managedConfig;
 
-  await expect(lifecycle.handleSandboxDeleted({ gatewayId: GATEWAY, sandboxName: SANDBOX })).resolves.toBeUndefined();
+  await expect(lifecycle.handleSandboxDeleted({ gatewayName: GATEWAY, sandboxName: SANDBOX })).resolves.toBeUndefined();
 
   expect(reportFailure).toHaveBeenCalledWith(expect.stringContaining(`sandbox "${SANDBOX}"`));
   expect(reportFailure).toHaveBeenCalledWith(expect.stringContaining('permission denied'));
@@ -245,7 +245,7 @@ test('removes the entry when Kaiden reports the sandbox deleted', async () => {
   await lifecycle.start();
   files.files.set(PATHS.managedConfig, `${block(SANDBOX)}\n`);
 
-  sandboxDeleted.fire({ gatewayId: GATEWAY, sandboxName: SANDBOX });
+  sandboxDeleted.fire({ gatewayName: GATEWAY, sandboxName: SANDBOX });
 
   await vi.waitFor(() => expect(managedConfig()).toBe(''));
 });

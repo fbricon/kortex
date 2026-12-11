@@ -16,13 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import type {
-  Disposable,
-  Event,
-  RemoteAccessConnection,
-  RemoteAccessState,
-  SandboxRemoteAccessContext,
-} from '@openkaiden/api';
+import type { Disposable, Event, RemoteAccessConnection, RemoteAccessState, SandboxContext } from '@openkaiden/api';
 import { EventEmitter } from '@openkaiden/api';
 
 import { SshHostEngine } from './engine';
@@ -115,15 +109,15 @@ export class SshHostConnection implements RemoteAccessConnection, Disposable {
     return this.#engine().available();
   }
 
-  async getState(context: SandboxRemoteAccessContext): Promise<RemoteAccessState> {
+  async getState(context: SandboxContext): Promise<RemoteAccessState> {
     return this.#engine().getState(context);
   }
 
-  async enable(context: SandboxRemoteAccessContext): Promise<void> {
+  async enable(context: SandboxContext): Promise<void> {
     await this.#operate('enable', context, () => this.#engine().enable(context));
   }
 
-  async disable(context: SandboxRemoteAccessContext): Promise<void> {
+  async disable(context: SandboxContext): Promise<void> {
     await this.#operate('disable', context, () => this.#engine().disable(context));
   }
 
@@ -133,16 +127,12 @@ export class SshHostConnection implements RemoteAccessConnection, Disposable {
   }
 
   /** Runs `operation`, reporting its failure with the sandbox and the cause. */
-  async #operate(
-    action: 'enable' | 'disable',
-    context: SandboxRemoteAccessContext,
-    operation: () => Promise<void>,
-  ): Promise<void> {
+  async #operate(action: 'enable' | 'disable', context: SandboxContext, operation: () => Promise<void>): Promise<void> {
     try {
       await operation();
     } catch (err: unknown) {
       await this.reportFailure(
-        `[ssh-host-support] failed to ${action} remote access for sandbox "${context.sandboxName}" on gateway "${context.gatewayId}": ${describeError(err)}`,
+        `[ssh-host-support] failed to ${action} remote access for sandbox "${context.sandboxName}" on gateway "${context.gatewayName}": ${describeError(err)}`,
       );
       throw err;
     }

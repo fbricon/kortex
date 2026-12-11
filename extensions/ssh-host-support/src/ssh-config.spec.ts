@@ -234,8 +234,8 @@ test('reports the gateways the file holds entries for, once each, in file order'
     `${block()}\n\n${block(entry({ sandbox: 'second-sandbox' }))}\n\n${block(entry({ gateway: OTHER_GATEWAY }))}\n`,
   );
 
-  expect(parsed.gatewayIds()).toStrictEqual([GATEWAY, OTHER_GATEWAY]);
-  expect(document('Host other-host\n    User bob\n').gatewayIds()).toStrictEqual([]);
+  expect(parsed.gatewayNames()).toStrictEqual([GATEWAY, OTHER_GATEWAY]);
+  expect(document('Host other-host\n    User bob\n').gatewayNames()).toStrictEqual([]);
 });
 
 test('keeps a Match subsection when replacing the host block before it', () => {

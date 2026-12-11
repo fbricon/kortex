@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import type { Disposable, Event, SandboxRemoteAccessContext } from '@openkaiden/api';
+import type { Disposable, Event, SandboxContext } from '@openkaiden/api';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import type { ConfigFileSystem } from './config-file-system';
@@ -33,8 +33,8 @@ const PATHS: SshConfigPaths = {
   userConfig: '/home/user/.ssh/config',
   managedConfig: '/home/user/.local/share/kaiden/ssh-host-support/ssh_config',
 };
-const CONTEXT: SandboxRemoteAccessContext = {
-  gatewayId: GATEWAY,
+const CONTEXT: SandboxContext = {
+  gatewayName: GATEWAY,
   workspaceScope: 'default',
   sandboxName: SANDBOX,
 };
@@ -161,7 +161,7 @@ test('maps the sandbox context onto the alias and the CLI arguments verbatim', a
 });
 
 test('keeps one entry per sandbox, gateway and workspace', async () => {
-  const sameSandbox = { ...CONTEXT, gatewayId: OTHER_GATEWAY };
+  const sameSandbox = { ...CONTEXT, gatewayName: OTHER_GATEWAY };
 
   await connection().enable(CONTEXT);
   await connection().enable(sameSandbox);

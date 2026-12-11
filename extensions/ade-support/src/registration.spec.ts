@@ -18,7 +18,7 @@
 
 import assert from 'node:assert';
 
-import type { SandboxRemoteAccessContext } from '@openkaiden/api';
+import type { SandboxContext } from '@openkaiden/api';
 import { sandboxPolicy } from '@openkaiden/api';
 import { beforeEach, expect, test, vi } from 'vitest';
 
@@ -26,8 +26,8 @@ import { CONTRIBUTOR_ID, READ_WRITE_PATHS, registerSandboxPolicy } from './regis
 
 vi.mock(import('@openkaiden/api'));
 
-const CONTEXT: SandboxRemoteAccessContext = {
-  gatewayId: 'kaiden-local',
+const CONTEXT: SandboxContext = {
+  gatewayName: 'kaiden-local',
   workspaceScope: 'default',
   sandboxName: 'my-sandbox',
 };

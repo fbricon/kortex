@@ -18,7 +18,7 @@
 
 import assert from 'node:assert';
 
-import type { CliToolInfo, Disposable, Event, SandboxRemoteAccessContext } from '@openkaiden/api';
+import type { CliToolInfo, Disposable, Event, SandboxContext } from '@openkaiden/api';
 import { cli, openshell, remoteAccess } from '@openkaiden/api';
 import { beforeEach, expect, test, vi } from 'vitest';
 
@@ -38,8 +38,8 @@ const PATHS: SshConfigPaths = {
   userConfig: '/home/user/.ssh/config',
   managedConfig: '/home/user/.local/share/kaiden/ssh-host-support/ssh_config',
 };
-const CONTEXT: SandboxRemoteAccessContext = {
-  gatewayId: GATEWAY,
+const CONTEXT: SandboxContext = {
+  gatewayName: GATEWAY,
   workspaceScope: WORKSPACE,
   sandboxName: SANDBOX,
 };
@@ -68,12 +68,12 @@ class InMemoryConfigFileSystem implements ConfigFileSystem {
 }
 
 /** Events that never fire: registration only needs them to be subscribable. */
-function inertEvents(gatewayIds: ReadonlyArray<string> = [GATEWAY]): SshHostEvents {
+function inertEvents(gatewayNames: ReadonlyArray<string> = [GATEWAY]): SshHostEvents {
   const event =
     <T>(): Event<T> =>
     (): Disposable => ({ dispose: (): void => {} });
   return {
-    gateways: async () => gatewayIds,
+    gateways: async () => gatewayNames,
     onDidChangeGateways: event(),
     onDidUpdateSandboxes: event(),
     onDidDeleteSandbox: event(),
@@ -165,7 +165,7 @@ test('is unavailable without a CLI, and writes a bare openshell for one found on
   vi.mocked(cli.getCliTool).mockReturnValue(undefined);
   expect(connection.available()).toBe(false);
 
-  vi.mocked(cli.getCliTool).mockReturnValue({ ...TOOL, installationSource: 'path' });
+  vi.mocked(cli.getCliTool).mockReturnValue({ ...TOOL, installationSource: 'external', foundOnPath: true });
   await connection.enable(CONTEXT);
   expect(managedConfig()).toContain('ProxyCommand openshell ssh-proxy');
 });
@@ -245,7 +245,7 @@ test('disposes the watcher and stops reporting changes when the extension deacti
 });
 
 test('forwards the OpenShell gateway and CLI events of core', async () => {
-  vi.mocked(openshell.getGateways).mockResolvedValue([GATEWAY]);
+  vi.mocked(openshell.getGatewayNames).mockResolvedValue([GATEWAY]);
 
   const events = openshellEvents();
 

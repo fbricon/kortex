@@ -132,7 +132,7 @@ export class SshConfigDocument {
   }
 
   /** Gateways the file holds entries for, without duplicates, in file order. */
-  gatewayIds(): string[] {
+  gatewayNames(): string[] {
     const gateways: string[] = [];
     for (const block of this.blocks()) {
       const gateway = block.proxy?.identity.gateway;

@@ -25,9 +25,9 @@ import type { SshConfigStore } from './ssh-config-store';
  * Mirrors the shape Kaiden passes to a remote access connection, so this class
  * becomes an implementation of that contract without a translation layer.
  */
-export interface SandboxRemoteAccessContext {
+export interface SandboxContext {
   /** Gateway name, as accepted by `--gateway-name`. */
-  readonly gatewayId: string;
+  readonly gatewayName: string;
   /** OpenShell workspace scope, as accepted by `--workspace`. */
   readonly workspaceScope: string;
   /** Sandbox name, as accepted by `--name`. */
@@ -68,7 +68,7 @@ export class SshHostEngine {
    * false` when it does not. A rejection means a configuration cannot be read
    * or the entry is not in effect, which the details show as an error.
    */
-  async getState(context: SandboxRemoteAccessContext): Promise<SshHostState> {
+  async getState(context: SandboxContext): Promise<SshHostState> {
     const alias = await this.store.findAlias(identityOf(context));
     return alias === undefined ? { enabled: false } : { enabled: true, connectionString: `ssh ${alias}` };
   }
@@ -77,7 +77,7 @@ export class SshHostEngine {
    * Writes or repairs the entry of the sandbox. It never restarts, recreates or
    * modifies the sandbox, and never touches its policy.
    */
-  async enable(context: SandboxRemoteAccessContext): Promise<void> {
+  async enable(context: SandboxContext): Promise<void> {
     const executable = this.executable;
     if (executable === undefined) {
       throw new Error(
@@ -88,7 +88,7 @@ export class SshHostEngine {
   }
 
   /** Removes the entry of the sandbox. */
-  async disable(context: SandboxRemoteAccessContext): Promise<void> {
+  async disable(context: SandboxContext): Promise<void> {
     await this.store.disable(identityOf(context));
   }
 
@@ -98,16 +98,16 @@ export class SshHostEngine {
   }
 
   /** Removes every entry of a gateway that no longer exists. Returns the number removed. */
-  async removeGateway(gatewayId: string): Promise<number> {
-    return this.store.removeGateway(gatewayId);
+  async removeGateway(gatewayName: string): Promise<number> {
+    return this.store.removeGateway(gatewayName);
   }
 
   /**
-   * Removes the entries of sandboxes that are gone from `gatewayId`. Only call
+   * Removes the entries of sandboxes that are gone from `gatewayName`. Only call
    * it with a successfully read sandbox list. Returns the number removed.
    */
-  async retainGatewaySandboxes(gatewayId: string, sandboxNames: readonly string[]): Promise<number> {
-    return this.store.retainGatewaySandboxes(gatewayId, sandboxNames);
+  async retainGatewaySandboxes(gatewayName: string, sandboxNames: readonly string[]): Promise<number> {
+    return this.store.retainGatewaySandboxes(gatewayName, sandboxNames);
   }
 
   /** Rewrites every entry to point at `executable`. Returns the number rewritten. */
@@ -116,6 +116,6 @@ export class SshHostEngine {
   }
 }
 
-function identityOf(context: SandboxRemoteAccessContext): HostIdentity {
-  return { gateway: context.gatewayId, workspace: context.workspaceScope, sandbox: context.sandboxName };
+function identityOf(context: SandboxContext): HostIdentity {
+  return { gateway: context.gatewayName, workspace: context.workspaceScope, sandbox: context.sandboxName };
 }
