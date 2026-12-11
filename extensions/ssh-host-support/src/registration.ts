@@ -28,8 +28,11 @@ import { type SshHostEvents, SshHostLifecycle } from './lifecycle';
 import type { ProxyExecutableSource } from './proxy-executable';
 import type { SshConfigStore } from './ssh-config-store';
 
-/** Id of the OpenShell CLI tool Kaiden publishes, which writes every entry. */
-export const OPEN_SHELL_CLI_ID = 'openshell';
+/**
+ * Id of the OpenShell CLI tool Kaiden publishes, which writes every entry.
+ * Kaiden names a CLI tool `<extension id>.<tool name>`, and the OpenShell extension is `kaiden.openshell`.
+ */
+export const OPEN_SHELL_CLI_ID = 'kaiden.openshell.openshell';
 
 /**
  * The OpenShell CLI as Kaiden resolves it, or `undefined` when there is none.
