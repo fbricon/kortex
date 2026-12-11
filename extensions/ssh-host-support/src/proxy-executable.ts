@@ -26,27 +26,18 @@ const ESCAPED_SINGLE_QUOTE = '\u0027\\\u0027\u0027';
 
 /**
  * The part of Kaiden's OpenShell CLI metadata this extension needs to build a
- * `ProxyCommand`.
- *
- * `fromPath` stands for `CliToolInfo.foundOnPath === true`: a CLI
- * discovered on `PATH` must not be frozen into the configuration. When an
- * executable cannot be resolved, registration is not offered and nothing is
- * written.
+ * `ProxyCommand`. When an executable cannot be resolved, registration is not
+ * offered and nothing is written.
  */
 export interface ProxyExecutableSource {
   /** Absolute path of the CLI, as reported by Kaiden. */
   readonly path?: string;
-  /** Whether the CLI was discovered on the user's `PATH`. */
-  readonly fromPath?: boolean;
 }
 
 /**
  * Executable to put in the `ProxyCommand`, or `undefined` when no CLI is
- * resolvable.
- *
- * A CLI discovered on `PATH` stays a bare `openshell`, so the entry keeps
- * following the user's `PATH`; every other source is frozen as an absolute
- * path and quoted for the platform.
+ * resolvable. The resolved absolute path is quoted for the platform; Kaiden
+ * rewrites the entry when it starts resolving a different one.
  */
 export function resolveProxyExecutable(
   source: ProxyExecutableSource | undefined,
@@ -55,7 +46,7 @@ export function resolveProxyExecutable(
   if (!source?.path) {
     return undefined;
   }
-  return source.fromPath ? 'openshell' : quoteExecutable(source.path, platform);
+  return quoteExecutable(source.path, platform);
 }
 
 /**

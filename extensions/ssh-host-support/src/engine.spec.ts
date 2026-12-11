@@ -154,7 +154,7 @@ test('rewrites every entry when Kaiden starts resolving another CLI', async () =
   const engine = new SshHostEngine(store, EXECUTABLE);
   await engine.enable(CONTEXT);
 
-  await expect(engine.rewriteExecutable('openshell')).resolves.toBe(1);
+  await expect(engine.rewriteExecutable('/opt/other/openshell')).resolves.toBe(1);
 
-  expect(files.files.get(PATHS.managedConfig)).toContain('ProxyCommand openshell ssh-proxy');
+  expect(files.files.get(PATHS.managedConfig)).toContain('ProxyCommand /opt/other/openshell ssh-proxy');
 });

@@ -37,16 +37,15 @@ export const OPEN_SHELL_CLI_ID = 'kaiden.openshell.openshell';
 /**
  * The OpenShell CLI as Kaiden resolves it, or `undefined` when there is none.
  *
- * A CLI found on `PATH` stays a bare `openshell` in the entry, so it keeps
- * following the user's `PATH`; every other source is frozen as an absolute
- * path (R9).
+ * The entry uses the resolved absolute path (R9); Kaiden rewrites it when it
+ * starts resolving a different executable.
  */
 export function openshellExecutable(): ProxyExecutableSource | undefined {
   const tool: CliToolInfo | undefined = cli.getCliTool(OPEN_SHELL_CLI_ID);
   if (tool?.path === undefined) {
     return undefined;
   }
-  return { path: tool.path, fromPath: tool.foundOnPath === true };
+  return { path: tool.path };
 }
 
 /** Kaiden's sandbox, gateway and CLI operations, as the lifecycle consumes them. */

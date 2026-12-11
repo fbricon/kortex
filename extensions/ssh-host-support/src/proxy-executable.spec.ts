@@ -58,8 +58,8 @@ test('resolves no executable when Kaiden reports no CLI', () => {
   expect(resolveProxyExecutable({ path: '' }, 'linux')).toBeUndefined();
 });
 
-test('keeps a CLI found on PATH as a bare command', () => {
-  expect(resolveProxyExecutable({ path: '/usr/local/bin/openshell', fromPath: true }, 'linux')).toBe('openshell');
+test('uses the resolved absolute path for a CLI found on PATH', () => {
+  expect(resolveProxyExecutable({ path: '/usr/local/bin/openshell' }, 'linux')).toBe('/usr/local/bin/openshell');
 });
 
 test('freezes and quotes a CLI Kaiden provides or was configured with', () => {

@@ -157,7 +157,7 @@ test('registers the connection of the extension with the CLI Kaiden resolves', a
   expect(disposables[1]).toBe(registeredDisposable);
 });
 
-test('is unavailable without a CLI, and writes a bare openshell for one found on PATH', async () => {
+test('is unavailable without a CLI, and writes the resolved absolute path for one found on PATH', async () => {
   await registerRemoteAccess({ store, reportFailure, events: inertEvents(), watcher });
   const connection = vi.mocked(remoteAccess.registerConnection).mock.calls[0]?.[0];
   assert(connection);
@@ -165,9 +165,9 @@ test('is unavailable without a CLI, and writes a bare openshell for one found on
   vi.mocked(cli.getCliTool).mockReturnValue(undefined);
   expect(connection.available()).toBe(false);
 
-  vi.mocked(cli.getCliTool).mockReturnValue({ ...TOOL, installationSource: 'external', foundOnPath: true });
+  vi.mocked(cli.getCliTool).mockReturnValue({ ...TOOL, installationSource: 'external' });
   await connection.enable(CONTEXT);
-  expect(managedConfig()).toContain('ProxyCommand openshell ssh-proxy');
+  expect(managedConfig()).toContain('ProxyCommand /opt/kaiden/openshell ssh-proxy');
 });
 
 test('adopts the entries of earlier builds once the connection is registered', async () => {
