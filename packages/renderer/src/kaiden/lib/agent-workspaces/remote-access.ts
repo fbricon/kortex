@@ -78,16 +78,16 @@ export function buildSandboxContext(gatewayName: string, sandboxName: string): S
 
 /** Maps the IPC result to the details view: never `not-enabled` for an error, never a section without a provider. */
 export function toRemoteAccessView(state: SandboxRemoteAccessState | undefined): RemoteAccessView {
-  if (!state?.registered) {
-    return { kind: 'hidden' };
+  switch (state?.kind) {
+    case 'enabled':
+      return { kind: 'enabled', connectionString: state.connectionString };
+    case 'disabled':
+      return { kind: 'not-enabled' };
+    case 'error':
+      return { kind: 'error', error: state.error };
+    default:
+      return { kind: 'hidden' };
   }
-  if ('error' in state) {
-    return { kind: 'error', error: state.error };
-  }
-  if (!state.enabled) {
-    return { kind: 'not-enabled' };
-  }
-  return { kind: 'enabled', connectionString: state.connectionString };
 }
 
 /**

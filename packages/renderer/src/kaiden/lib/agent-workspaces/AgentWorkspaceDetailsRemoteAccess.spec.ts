@@ -46,7 +46,7 @@ beforeEach(() => {
 });
 
 test('hides the section when no remote-access provider is registered', async () => {
-  vi.mocked(window.getRemoteAccessState).mockResolvedValue({ registered: false });
+  vi.mocked(window.getRemoteAccessState).mockResolvedValue({ kind: 'none' });
 
   render(AgentWorkspaceDetailsRemoteAccess, { workspaceSummary });
 
@@ -55,7 +55,7 @@ test('hides the section when no remote-access provider is registered', async () 
 });
 
 test('reads the live state for the sandbox gateway and name', async () => {
-  vi.mocked(window.getRemoteAccessState).mockResolvedValue({ registered: true, enabled: false });
+  vi.mocked(window.getRemoteAccessState).mockResolvedValue({ kind: 'disabled' });
 
   render(AgentWorkspaceDetailsRemoteAccess, { workspaceSummary });
 
@@ -65,8 +65,7 @@ test('reads the live state for the sandbox gateway and name', async () => {
 
 test('shows the connection string and a one-action copy when enabled', async () => {
   vi.mocked(window.getRemoteAccessState).mockResolvedValue({
-    registered: true,
-    enabled: true,
+    kind: 'enabled',
     connectionString: 'openshell-api-refactor+kaiden-local.default',
   });
 
@@ -82,8 +81,7 @@ test('shows the connection string and a one-action copy when enabled', async () 
 
 test('copies the connection string', async () => {
   vi.mocked(window.getRemoteAccessState).mockResolvedValue({
-    registered: true,
-    enabled: true,
+    kind: 'enabled',
     connectionString: 'openshell-api-refactor+kaiden-local.default',
   });
 
@@ -95,7 +93,7 @@ test('copies the connection string', async () => {
 });
 
 test('does not offer a copy action when the enabled state has no connection string', async () => {
-  vi.mocked(window.getRemoteAccessState).mockResolvedValue({ registered: true, enabled: true });
+  vi.mocked(window.getRemoteAccessState).mockResolvedValue({ kind: 'enabled' });
 
   render(AgentWorkspaceDetailsRemoteAccess, { workspaceSummary });
 
@@ -105,8 +103,7 @@ test('does not offer a copy action when the enabled state has no connection stri
 
 test('offers only disable while remote access is enabled, even when the provider cannot act', async () => {
   vi.mocked(window.getRemoteAccessState).mockResolvedValue({
-    registered: true,
-    enabled: true,
+    kind: 'enabled',
     connectionString: 'alias',
   });
 
@@ -118,7 +115,7 @@ test('offers only disable while remote access is enabled, even when the provider
 
 test('offers enable when not enabled and the provider can act', async () => {
   remoteAccessAvailable.set(true);
-  vi.mocked(window.getRemoteAccessState).mockResolvedValue({ registered: true, enabled: false });
+  vi.mocked(window.getRemoteAccessState).mockResolvedValue({ kind: 'disabled' });
 
   render(AgentWorkspaceDetailsRemoteAccess, { workspaceSummary });
 
@@ -127,7 +124,7 @@ test('offers enable when not enabled and the provider can act', async () => {
 });
 
 test('offers no action when not enabled and the provider cannot act', async () => {
-  vi.mocked(window.getRemoteAccessState).mockResolvedValue({ registered: true, enabled: false });
+  vi.mocked(window.getRemoteAccessState).mockResolvedValue({ kind: 'disabled' });
 
   render(AgentWorkspaceDetailsRemoteAccess, { workspaceSummary });
 
@@ -139,7 +136,7 @@ test('offers no action when not enabled and the provider cannot act', async () =
 
 test('shows the error state, never not enabled, when the provider reports an error', async () => {
   remoteAccessAvailable.set(true);
-  vi.mocked(window.getRemoteAccessState).mockResolvedValue({ registered: true, error: 'the managed file is missing' });
+  vi.mocked(window.getRemoteAccessState).mockResolvedValue({ kind: 'error', error: 'the managed file is missing' });
 
   render(AgentWorkspaceDetailsRemoteAccess, { workspaceSummary });
 
@@ -151,8 +148,8 @@ test('shows the error state, never not enabled, when the provider reports an err
 test('enables remote access and re-reads the state', async () => {
   remoteAccessAvailable.set(true);
   vi.mocked(window.getRemoteAccessState)
-    .mockResolvedValueOnce({ registered: true, enabled: false })
-    .mockResolvedValue({ registered: true, enabled: true, connectionString: 'alias' });
+    .mockResolvedValueOnce({ kind: 'disabled' })
+    .mockResolvedValue({ kind: 'enabled', connectionString: 'alias' });
 
   render(AgentWorkspaceDetailsRemoteAccess, { workspaceSummary });
 
@@ -165,8 +162,8 @@ test('enables remote access and re-reads the state', async () => {
 
 test('disables remote access without requiring an available provider and re-reads the state', async () => {
   vi.mocked(window.getRemoteAccessState)
-    .mockResolvedValueOnce({ registered: true, enabled: true, connectionString: 'alias' })
-    .mockResolvedValue({ registered: true, enabled: false });
+    .mockResolvedValueOnce({ kind: 'enabled', connectionString: 'alias' })
+    .mockResolvedValue({ kind: 'disabled' });
 
   render(AgentWorkspaceDetailsRemoteAccess, { workspaceSummary });
 

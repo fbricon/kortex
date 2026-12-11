@@ -45,7 +45,7 @@ describe('buildSandboxContext', () => {
 
 describe('toRemoteAccessView', () => {
   test('hides the section when no provider is registered', () => {
-    expect(toRemoteAccessView({ registered: false })).toStrictEqual({ kind: 'hidden' });
+    expect(toRemoteAccessView({ kind: 'none' })).toStrictEqual({ kind: 'hidden' });
   });
 
   test('hides the section while the state has not been read yet', () => {
@@ -53,24 +53,25 @@ describe('toRemoteAccessView', () => {
   });
 
   test('shows the not-enabled state when the provider reports no entry', () => {
-    expect(toRemoteAccessView({ registered: true, enabled: false })).toStrictEqual({ kind: 'not-enabled' });
+    expect(toRemoteAccessView({ kind: 'disabled' })).toStrictEqual({ kind: 'not-enabled' });
   });
 
   test('shows the connection string when remote access is enabled', () => {
-    expect(
-      toRemoteAccessView({ registered: true, enabled: true, connectionString: 'openshell-my-sandbox.default' }),
-    ).toStrictEqual({ kind: 'enabled', connectionString: 'openshell-my-sandbox.default' });
+    expect(toRemoteAccessView({ kind: 'enabled', connectionString: 'openshell-my-sandbox.default' })).toStrictEqual({
+      kind: 'enabled',
+      connectionString: 'openshell-my-sandbox.default',
+    });
   });
 
   test('shows the enabled state without a copy action when the provider has no connection string', () => {
-    expect(toRemoteAccessView({ registered: true, enabled: true })).toStrictEqual({
+    expect(toRemoteAccessView({ kind: 'enabled' })).toStrictEqual({
       kind: 'enabled',
       connectionString: undefined,
     });
   });
 
   test('shows the error state, never not-enabled, when the provider rejects', () => {
-    expect(toRemoteAccessView({ registered: true, error: 'EACCES: permission denied' })).toStrictEqual({
+    expect(toRemoteAccessView({ kind: 'error', error: 'EACCES: permission denied' })).toStrictEqual({
       kind: 'error',
       error: 'EACCES: permission denied',
     });
@@ -104,8 +105,7 @@ describe('getRemoteAccessAction', () => {
 describe('loadRemoteAccessView', () => {
   test('reads the state with the sandbox context', async () => {
     vi.mocked(window.getRemoteAccessState).mockResolvedValue({
-      registered: true,
-      enabled: true,
+      kind: 'enabled',
       connectionString: 'openshell-api-refactor+kaiden-local.default',
     });
 
@@ -127,7 +127,7 @@ describe('loadRemoteAccessView', () => {
   });
 
   test('maps the error variant of the IPC result', async () => {
-    const state: SandboxRemoteAccessState = { registered: true, error: 'the managed file is missing' };
+    const state: SandboxRemoteAccessState = { kind: 'error', error: 'the managed file is missing' };
     vi.mocked(window.getRemoteAccessState).mockResolvedValue(state);
 
     await expect(
