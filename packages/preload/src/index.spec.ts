@@ -176,9 +176,9 @@ describe('collect calls to exposeInMainWorld and ipcRenderer.on and calls initEx
 
   test('reads the remote access state through IPC', async () => {
     const context = { gatewayName: 'openshell', workspaceScope: 'default', sandboxName: 'sandbox' };
-    vi.mocked(ipcRenderer.invoke).mockResolvedValue({ result: { registered: false } });
+    vi.mocked(ipcRenderer.invoke).mockResolvedValue({ result: { kind: 'none' } });
     const state = await getInMainWorld('getRemoteAccessState')(context);
-    expect(state).toStrictEqual({ registered: false });
+    expect(state).toStrictEqual({ kind: 'none' });
     expect(ipcRenderer.invoke).toHaveBeenCalledWith('remote-access:getState', context);
   });
 

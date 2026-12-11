@@ -5099,11 +5099,6 @@ declare module '@openkaiden/api' {
      * - extension: it has been installed by podman desktop extension. It can be updated
      */
     installationSource?: CliToolInstallationSource;
-    /**
-     * Whether the binary was found on `PATH` rather than at a fixed path.
-     * Defaults to `false`.
-     */
-    foundOnPath?: boolean;
   }
 
   /**
@@ -5116,8 +5111,6 @@ declare module '@openkaiden/api' {
     images?: ProviderImages;
     path?: string;
     installationSource?: CliToolInstallationSource;
-    /** Whether the binary was found on `PATH` rather than at a fixed path. Defaults to `false`. */
-    foundOnPath?: boolean;
   }
 
   export interface CliToolUpdate {
@@ -5164,8 +5157,6 @@ declare module '@openkaiden/api' {
      * How the binary was found. Defaults to `undefined` when the tool reports no source.
      */
     installationSource?: CliToolInstallationSource;
-    /** Whether the binary was found on `PATH` rather than at a fixed path. Defaults to `false`. */
-    foundOnPath?: boolean;
     extensionInfo: {
       id: string;
       label: string;
