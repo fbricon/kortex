@@ -1,5 +1,5 @@
 <script lang="ts">
-import { faTerminal } from '@fortawesome/free-solid-svg-icons';
+import { faRightToBracket } from '@fortawesome/free-solid-svg-icons';
 import { Button, ErrorMessage } from '@podman-desktop/ui-svelte';
 import { Icon } from '@podman-desktop/ui-svelte/icons';
 
@@ -88,7 +88,7 @@ async function disable(): Promise<void> {
       class="bg-[var(--pd-content-card-bg)] border border-[var(--pd-content-table-border)] rounded-lg p-5"
       aria-label={REMOTE_ACCESS_SECTION_LABEL}>
       <h3 class="text-[13px] font-semibold text-[var(--pd-content-card-header-text)] flex items-center gap-2 mb-3.5">
-        <Icon icon={faTerminal} size="sm" class="text-[var(--pd-link)]" />
+        <Icon icon={faRightToBracket} size="sm" class="text-[var(--pd-link)]" />
         {REMOTE_ACCESS_SECTION_LABEL}
       </h3>
       <div class="flex items-start gap-4">
