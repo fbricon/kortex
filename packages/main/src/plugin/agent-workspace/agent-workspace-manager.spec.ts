@@ -2765,7 +2765,7 @@ describe('agent session lifecycle', () => {
         await manager.create(remoteOptions);
 
         expect(sandboxPolicyContributorRegistry.collect).toHaveBeenCalledWith({
-          gatewayId: 'kaiden',
+          gatewayName: 'kaiden',
           workspaceScope: OpenshellWorkspaceDefaults.WORKSPACE,
           sandboxName: 'my-sandbox',
         });
@@ -2786,7 +2786,7 @@ describe('agent session lifecycle', () => {
         assert(policyOrder !== undefined && enableOrder !== undefined);
         expect(policyOrder).toBeLessThan(enableOrder);
         expect(connection.enable).toHaveBeenCalledWith({
-          gatewayId: 'kaiden',
+          gatewayName: 'kaiden',
           workspaceScope: OpenshellWorkspaceDefaults.WORKSPACE,
           sandboxName: 'my-sandbox',
         });

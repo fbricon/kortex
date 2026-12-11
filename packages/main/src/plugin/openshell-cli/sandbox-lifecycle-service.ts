@@ -84,7 +84,7 @@ export class SandboxLifecycleService implements Disposable {
    * Resolves with the latest gateway names once a read has succeeded, and rejects while none ever has.
    * A failed refresh keeps the previous names, so an unreadable gateway is never mistaken for no gateway.
    */
-  async getGateways(): Promise<ReadonlyArray<string>> {
+  async getGatewayNames(): Promise<ReadonlyArray<string>> {
     if (!this.#gatewaysReady) {
       await this.gatewayStateManager.whenReady();
       this.#gatewaysReady = true;
@@ -97,20 +97,20 @@ export class SandboxLifecycleService implements Disposable {
    * Reports a sandbox Kaiden deleted, without waiting for the next read, so consumers can clean up at once.
    * The name is dropped from the last read so the following successful read does not report it again.
    */
-  notifySandboxDeleted(gatewayId: string, sandboxName: string): void {
-    this.#sandboxNames.get(gatewayId)?.delete(sandboxName);
-    this.forgetEnabledAt(gatewayId, sandboxName);
-    this.#onDidDeleteSandbox.fire({ gatewayId, sandboxName });
+  notifySandboxDeleted(gatewayName: string, sandboxName: string): void {
+    this.#sandboxNames.get(gatewayName)?.delete(sandboxName);
+    this.forgetEnabledAt(gatewayName, sandboxName);
+    this.#onDidDeleteSandbox.fire({ gatewayName, sandboxName });
   }
 
   /**
    * Records that a sandbox was enabled, so a read that began before the enable does not report the
    * previous entry as deleted when the recreated sandbox is missing from its (stale) listing.
    */
-  notifySandboxEnabled(gatewayId: string, sandboxName: string): void {
-    const sandboxes = this.#enabledAt.get(gatewayId) ?? new Map<string, number>();
+  notifySandboxEnabled(gatewayName: string, sandboxName: string): void {
+    const sandboxes = this.#enabledAt.get(gatewayName) ?? new Map<string, number>();
     sandboxes.set(sandboxName, performance.now());
-    this.#enabledAt.set(gatewayId, sandboxes);
+    this.#enabledAt.set(gatewayName, sandboxes);
   }
 
   private handleGateways(gateways: readonly GatewayInfo[]): void {
@@ -120,9 +120,9 @@ export class SandboxLifecycleService implements Disposable {
     }
     this.#gatewayNames = names;
     // a gateway that left the set has no pending read, so its enables can no longer suppress anything
-    for (const gatewayId of this.#enabledAt.keys()) {
-      if (!names.includes(gatewayId)) {
-        this.#enabledAt.delete(gatewayId);
+    for (const gatewayName of this.#enabledAt.keys()) {
+      if (!names.includes(gatewayName)) {
+        this.#enabledAt.delete(gatewayName);
       }
     }
     this.#onDidChangeGateways.fire(names);
@@ -135,22 +135,22 @@ export class SandboxLifecycleService implements Disposable {
     // only a name an earlier read contained can be deleted: an unread name proves nothing
     for (const sandboxName of previous ?? []) {
       if (!next.has(sandboxName) && !this.wasEnabledAfter(gateway.name, sandboxName, readStartedAt)) {
-        this.#onDidDeleteSandbox.fire({ gatewayId: gateway.name, sandboxName });
+        this.#onDidDeleteSandbox.fire({ gatewayName: gateway.name, sandboxName });
       }
     }
     // an enable from before this read began cannot affect this read or any later one, since later reads
     // start even later: drop it so the map only holds enables that can still suppress a pending read
     this.forgetEnabledBefore(gateway.name, readStartedAt);
-    this.#onDidUpdateSandboxes.fire({ gatewayId: gateway.name, names: Array.from(next) });
+    this.#onDidUpdateSandboxes.fire({ gatewayName: gateway.name, names: Array.from(next) });
   }
 
-  private wasEnabledAfter(gatewayId: string, sandboxName: string, readStartedAt: number): boolean {
-    const enabledAt = this.#enabledAt.get(gatewayId)?.get(sandboxName);
+  private wasEnabledAfter(gatewayName: string, sandboxName: string, readStartedAt: number): boolean {
+    const enabledAt = this.#enabledAt.get(gatewayName)?.get(sandboxName);
     return enabledAt !== undefined && enabledAt > readStartedAt;
   }
 
-  private forgetEnabledBefore(gatewayId: string, readStartedAt: number): void {
-    const sandboxes = this.#enabledAt.get(gatewayId);
+  private forgetEnabledBefore(gatewayName: string, readStartedAt: number): void {
+    const sandboxes = this.#enabledAt.get(gatewayName);
     if (!sandboxes) {
       return;
     }
@@ -160,18 +160,18 @@ export class SandboxLifecycleService implements Disposable {
       }
     }
     if (sandboxes.size === 0) {
-      this.#enabledAt.delete(gatewayId);
+      this.#enabledAt.delete(gatewayName);
     }
   }
 
-  private forgetEnabledAt(gatewayId: string, sandboxName: string): void {
-    const sandboxes = this.#enabledAt.get(gatewayId);
+  private forgetEnabledAt(gatewayName: string, sandboxName: string): void {
+    const sandboxes = this.#enabledAt.get(gatewayName);
     if (!sandboxes) {
       return;
     }
     sandboxes.delete(sandboxName);
     if (sandboxes.size === 0) {
-      this.#enabledAt.delete(gatewayId);
+      this.#enabledAt.delete(gatewayName);
     }
   }
 

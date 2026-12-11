@@ -82,7 +82,7 @@ import {
   SECRET_LABEL,
   WORKSPACE_LABEL,
 } from '/@api/openshell-gateway-info.js';
-import type { SandboxRemoteAccessContext } from '/@api/remote-access-info.js';
+import type { SandboxContext } from '/@api/remote-access-info.js';
 import { TerminalSettings } from '/@api/terminal/terminal-settings.js';
 
 import { dedupeOpenshellMounts, partitionOpenshellUploads, resolveOpenshellMountTarget } from './openshell-mounts.js';
@@ -423,8 +423,8 @@ export class AgentWorkspaceManager implements Disposable {
 
       // Remote access is both a policy contribution and a connection: without a usable connection
       // the sandbox is created as if the option had not been set.
-      const remoteAccessContext: SandboxRemoteAccessContext = {
-        gatewayId: options.gateway,
+      const remoteAccessContext: SandboxContext = {
+        gatewayName: options.gateway,
         workspaceScope: OpenshellWorkspaceDefaults.WORKSPACE,
         sandboxName,
       };
@@ -459,7 +459,7 @@ export class AgentWorkspaceManager implements Disposable {
             await connection.enable(remoteAccessContext);
             // recorded only after a successful enable, so a failed or skipped one never suppresses a deletion
             this.sandboxLifecycleService.notifySandboxEnabled(
-              remoteAccessContext.gatewayId,
+              remoteAccessContext.gatewayName,
               remoteAccessContext.sandboxName,
             );
           } catch (err: unknown) {

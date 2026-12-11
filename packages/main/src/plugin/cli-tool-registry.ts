@@ -188,7 +188,7 @@ export class CliToolRegistry {
   // Kaiden installs and uninstalls only the binary it owns. A PATH hit ('path') and the binary configured
   // in openshell.binary.path ('external') belong to the user; an unknown source keeps its current behaviour.
   private isManageableSource(installationSource: CliToolInstallationSource | undefined): boolean {
-    return installationSource !== 'external' && installationSource !== 'path';
+    return installationSource !== 'external';
   }
 
   private canManage(id: string): boolean {

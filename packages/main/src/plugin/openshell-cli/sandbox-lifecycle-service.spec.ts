@@ -81,25 +81,25 @@ function reportSandboxes(gatewayName: string, names: string[], readStartedAt = p
 test('getGateways rejects while no read has ever succeeded', async () => {
   vi.mocked(gatewayStateManager.whenReady).mockRejectedValue(new Error('gateway list is unreadable'));
 
-  await expect(service.getGateways()).rejects.toThrow('gateway list is unreadable');
+  await expect(service.getGatewayNames()).rejects.toThrow('gateway list is unreadable');
 });
 
 test('getGateways resolves the latest gateway names after a successful read', async () => {
   vi.mocked(gatewayStateManager.listGateways).mockReturnValue([gateway('kaiden'), gateway('remote')]);
 
-  await expect(service.getGateways()).resolves.toEqual(['kaiden', 'remote']);
+  await expect(service.getGatewayNames()).resolves.toEqual(['kaiden', 'remote']);
 });
 
 test('getGateways resolves with an empty list when a successful read found no gateway', async () => {
-  await expect(service.getGateways()).resolves.toEqual([]);
+  await expect(service.getGatewayNames()).resolves.toEqual([]);
 });
 
 test('getGateways keeps resolving the last names after a failed refresh', async () => {
   vi.mocked(gatewayStateManager.listGateways).mockReturnValue([gateway('kaiden')]);
-  await service.getGateways();
+  await service.getGatewayNames();
 
   vi.mocked(gatewayStateManager.whenReady).mockRejectedValue(new Error('refresh failed'));
-  await expect(service.getGateways()).resolves.toEqual(['kaiden']);
+  await expect(service.getGatewayNames()).resolves.toEqual(['kaiden']);
   expect(gatewayStateManager.whenReady).toHaveBeenCalledOnce();
 });
 
@@ -130,7 +130,7 @@ test('fires onDidUpdateSandboxes after the first successful read with the whole 
 
   reportSandboxes('kaiden', ['one', 'two']);
 
-  expect(listener).toHaveBeenCalledExactlyOnceWith({ gatewayId: 'kaiden', names: ['one', 'two'] });
+  expect(listener).toHaveBeenCalledExactlyOnceWith({ gatewayName: 'kaiden', names: ['one', 'two'] });
 });
 
 test('reports sandboxes per gateway and keeps the last list of an unreachable one', () => {
@@ -143,9 +143,9 @@ test('reports sandboxes per gateway and keeps the last list of an unreachable on
   reportSandboxes('kaiden', ['one', 'two']);
 
   expect(listener).toHaveBeenCalledTimes(3);
-  expect(listener).toHaveBeenNthCalledWith(1, { gatewayId: 'kaiden', names: ['one'] });
-  expect(listener).toHaveBeenNthCalledWith(2, { gatewayId: 'remote', names: ['other'] });
-  expect(listener).toHaveBeenNthCalledWith(3, { gatewayId: 'kaiden', names: ['one', 'two'] });
+  expect(listener).toHaveBeenNthCalledWith(1, { gatewayName: 'kaiden', names: ['one'] });
+  expect(listener).toHaveBeenNthCalledWith(2, { gatewayName: 'remote', names: ['other'] });
+  expect(listener).toHaveBeenNthCalledWith(3, { gatewayName: 'kaiden', names: ['one', 'two'] });
 });
 
 test('fires onDidDeleteSandbox when a name from an earlier read disappears', () => {
@@ -155,7 +155,7 @@ test('fires onDidDeleteSandbox when a name from an earlier read disappears', () 
   reportSandboxes('kaiden', ['one', 'two']);
   reportSandboxes('kaiden', ['two']);
 
-  expect(listener).toHaveBeenCalledExactlyOnceWith({ gatewayId: 'kaiden', sandboxName: 'one' });
+  expect(listener).toHaveBeenCalledExactlyOnceWith({ gatewayName: 'kaiden', sandboxName: 'one' });
 });
 
 test('does not delete anything when no successful read ever contained a sandbox', () => {
@@ -177,7 +177,7 @@ test('deletes a sandbox seen in any later successful read', () => {
   reportSandboxes('kaiden', ['two', 'three']);
   reportSandboxes('kaiden', ['two']);
 
-  expect(listener).toHaveBeenCalledExactlyOnceWith({ gatewayId: 'kaiden', sandboxName: 'three' });
+  expect(listener).toHaveBeenCalledExactlyOnceWith({ gatewayName: 'kaiden', sandboxName: 'three' });
 });
 
 test('deletes are tracked per gateway', () => {
@@ -188,7 +188,7 @@ test('deletes are tracked per gateway', () => {
   reportSandboxes('remote', ['same']);
   reportSandboxes('kaiden', []);
 
-  expect(listener).toHaveBeenCalledExactlyOnceWith({ gatewayId: 'kaiden', sandboxName: 'same' });
+  expect(listener).toHaveBeenCalledExactlyOnceWith({ gatewayName: 'kaiden', sandboxName: 'same' });
 });
 
 test('does not delete a sandbox enabled after the read reporting it began', () => {
@@ -213,7 +213,7 @@ test('deletes a sandbox enabled before the read reporting it began', () => {
   // the read starts after the enable, so the enable is no evidence the sandbox was recreated
   reportSandboxes('kaiden', [], performance.now());
 
-  expect(listener).toHaveBeenCalledExactlyOnceWith({ gatewayId: 'kaiden', sandboxName: 'one' });
+  expect(listener).toHaveBeenCalledExactlyOnceWith({ gatewayName: 'kaiden', sandboxName: 'one' });
 });
 
 test('does not suppress a deletion with an enable of another sandbox', () => {
@@ -225,7 +225,7 @@ test('does not suppress a deletion with an enable of another sandbox', () => {
   service.notifySandboxEnabled('kaiden', 'two');
   reportSandboxes('kaiden', [], readStartedAt);
 
-  expect(listener).toHaveBeenCalledExactlyOnceWith({ gatewayId: 'kaiden', sandboxName: 'one' });
+  expect(listener).toHaveBeenCalledExactlyOnceWith({ gatewayName: 'kaiden', sandboxName: 'one' });
 });
 test('reports a sandbox Kaiden deletes immediately, then does not report it again on the next read', () => {
   const listener = vi.fn<(event: SandboxLifecycleEvent) => void>();
@@ -235,7 +235,7 @@ test('reports a sandbox Kaiden deletes immediately, then does not report it agai
   service.notifySandboxDeleted('kaiden', 'one');
   reportSandboxes('kaiden', ['two']);
 
-  expect(listener).toHaveBeenCalledExactlyOnceWith({ gatewayId: 'kaiden', sandboxName: 'one' });
+  expect(listener).toHaveBeenCalledExactlyOnceWith({ gatewayName: 'kaiden', sandboxName: 'one' });
 });
 
 test('reports a sandbox Kaiden deletes even when no read contained it', () => {
@@ -244,7 +244,7 @@ test('reports a sandbox Kaiden deletes even when no read contained it', () => {
 
   service.notifySandboxDeleted('kaiden', 'never-read');
 
-  expect(listener).toHaveBeenCalledExactlyOnceWith({ gatewayId: 'kaiden', sandboxName: 'never-read' });
+  expect(listener).toHaveBeenCalledExactlyOnceWith({ gatewayName: 'kaiden', sandboxName: 'never-read' });
 });
 
 test('lists the sandbox names of a gateway with the workspace Kaiden uses', async () => {
