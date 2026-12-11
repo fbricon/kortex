@@ -182,6 +182,10 @@ describe('OpenshellCliManager', () => {
       await manager.init();
 
       expect(manager.getRegisteredPath()).toBe('/usr/local/bin/openshell');
+      const createCall = vi.mocked(cli.createCliTool).mock.calls.find(call => call[0].name === 'openshell');
+      assert(createCall);
+      expect(createCall[0].installationSource).toBe('external');
+      expect(createCall[0].foundOnPath).toBe(true);
     });
 
     test('prefers extension storage over bundled resource when resolution is storage,bundled,system', async () => {
@@ -469,6 +473,55 @@ describe('OpenshellCliManager', () => {
       expect(mxcCall[0].path).toBeUndefined();
       expect(mxcCall[0].version).toBeUndefined();
       expect(mxcCall[0].installationSource).toBe('extension');
+    });
+  });
+
+  describe('configuration changes', () => {
+    test('re-resolves the CLI and updates the tool when its path changes', async () => {
+      const manager = createManager();
+      await manager.init();
+      const listener = vi.mocked(configuration.onDidChangeConfiguration).mock.calls[0]?.[0];
+      assert(listener);
+
+      const updatedPath = '/opt/openshell';
+      vi.mocked(configuration.getConfiguration).mockReturnValue({
+        get: vi.fn().mockImplementation((key: string) => (key === 'binary.path' ? updatedPath : undefined)),
+        has: vi.fn(),
+        update: vi.fn(),
+      } as never);
+      vi.mocked(existsSync).mockImplementation((p: PathLike) => String(p) === updatedPath);
+      vi.mocked(extensionProcess.exec).mockResolvedValue({
+        stdout: 'openshell 0.4.0',
+        stderr: '',
+        command: updatedPath,
+      });
+      const cliTool = vi.mocked(cli.createCliTool).mock.results[0]?.value;
+      assert(cliTool);
+
+      listener({ affectsConfiguration: (key: string) => key === 'openshell.binary.path' });
+
+      await vi.waitFor(() =>
+        expect(cliTool.updateVersion).toHaveBeenCalledWith({
+          path: updatedPath,
+          version: '0.4.0',
+          installationSource: 'external',
+          foundOnPath: undefined,
+        }),
+      );
+      expect(manager.getRegisteredPath()).toBe(updatedPath);
+    });
+
+    test('ignores configuration changes that do not affect the binary', async () => {
+      const manager = createManager();
+      await manager.init();
+      const listener = vi.mocked(configuration.onDidChangeConfiguration).mock.calls[0]?.[0];
+      assert(listener);
+      const cliTool = vi.mocked(cli.createCliTool).mock.results[0]?.value;
+      assert(cliTool);
+
+      listener({ affectsConfiguration: () => false });
+
+      expect(cliTool.updateVersion).not.toHaveBeenCalled();
     });
   });
 });

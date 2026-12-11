@@ -32,6 +32,7 @@ interface BinaryDiscoveryResult {
   path?: string;
   version?: string;
   installationSource: CliToolInstallationSource;
+  foundOnPath?: boolean;
 }
 
 @injectable()
@@ -69,6 +70,19 @@ export class OpenshellCliManager implements Disposable {
     const installer = new OpenshellInstaller(cliTool, packageJson.openshellVersion, this.extensionContext.storagePath);
 
     this.extensionContext.subscriptions.push(cliTool.registerInstaller(installer));
+    this.extensionContext.subscriptions.push(
+      extensionApi.configuration.onDidChangeConfiguration(event => {
+        if (
+          !event.affectsConfiguration('openshell.binary.path') &&
+          !event.affectsConfiguration('openshell.binary.resolution')
+        ) {
+          return;
+        }
+        this.refreshCliTool(cliTool).catch((err: unknown) => {
+          console.warn('[openshell] unable to re-resolve the CLI after a configuration change:', err);
+        });
+      }),
+    );
 
     const ibResult = await this.discoverBinary(
       'openshell-image-builder',
@@ -151,10 +165,35 @@ export class OpenshellCliManager implements Disposable {
       version: result.version,
       path: result.path,
       installationSource: result.installationSource,
+      foundOnPath: result.foundOnPath,
     });
     this.extensionContext.subscriptions.push(cliTool);
     console.log(`[${name}] registered at ${result.path} (v${result.version})`);
     return cliTool;
+  }
+
+  /**
+   * Re-resolves the OpenShell CLI after its configuration changed, so consumers pointing at the
+   * previous executable are updated. A resolution without a version keeps the last one.
+   */
+  private async refreshCliTool(cliTool: extensionApi.CliTool): Promise<void> {
+    const result = await this.discoverBinary('openshell', 'binary.path', 'openshell');
+    if (!result?.path) {
+      console.warn('[openshell] CLI not found after a configuration change, keeping the last resolution');
+      return;
+    }
+    const version = result.version ?? cliTool.version;
+    if (!version) {
+      console.warn(`[openshell] CLI at ${result.path} did not report a version, keeping the last resolution`);
+      return;
+    }
+    this.#registeredPath = result.path;
+    cliTool.updateVersion({
+      path: result.path,
+      version,
+      installationSource: result.installationSource,
+      foundOnPath: result.foundOnPath,
+    });
   }
 
   private async discoverBinary(
@@ -291,14 +330,19 @@ export class OpenshellCliManager implements Disposable {
     const systemResult = await this.findOnPath(binaryBaseName);
     if (systemResult) {
       console.log(`[${binaryBaseName}] binary found in system PATH at ${systemResult.path}`);
-      return { path: systemResult.path, version: systemResult.version, installationSource: 'external' };
+      return {
+        path: systemResult.path,
+        version: systemResult.version,
+        installationSource: 'external',
+        foundOnPath: true,
+      };
     }
     if (fallbackVersion !== undefined) {
       try {
         const resolvedPath = await this.resolveFromPath(binaryBaseName);
         if (resolvedPath) {
           console.log(`[${binaryBaseName}] binary found in system PATH at ${resolvedPath}`);
-          return { path: resolvedPath, installationSource: 'external' };
+          return { path: resolvedPath, installationSource: 'external', foundOnPath: true };
         }
       } catch {
         // not on PATH
