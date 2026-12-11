@@ -428,7 +428,7 @@ export class AgentWorkspaceManager implements Disposable {
         workspaceScope: OpenshellWorkspaceDefaults.WORKSPACE,
         sandboxName,
       };
-      const remoteAccess = options.remoteAccess === true && this.remoteAccessConnectionRegistry.canConnect();
+      const remoteAccess = options.remoteAccess === true && this.remoteAccessConnectionRegistry.isAvailable();
       const contribution = remoteAccess
         ? this.sandboxPolicyContributorRegistry.collect(remoteAccessContext)
         : undefined;

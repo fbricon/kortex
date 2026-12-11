@@ -32,7 +32,6 @@ interface BinaryDiscoveryResult {
   path?: string;
   version?: string;
   installationSource: CliToolInstallationSource;
-  foundOnPath?: boolean;
 }
 
 @injectable()
@@ -165,7 +164,6 @@ export class OpenshellCliManager implements Disposable {
       version: result.version,
       path: result.path,
       installationSource: result.installationSource,
-      foundOnPath: result.foundOnPath,
     });
     this.extensionContext.subscriptions.push(cliTool);
     console.log(`[${name}] registered at ${result.path} (v${result.version})`);
@@ -192,7 +190,6 @@ export class OpenshellCliManager implements Disposable {
       path: result.path,
       version,
       installationSource: result.installationSource,
-      foundOnPath: result.foundOnPath,
     });
   }
 
@@ -334,7 +331,6 @@ export class OpenshellCliManager implements Disposable {
         path: systemResult.path,
         version: systemResult.version,
         installationSource: 'external',
-        foundOnPath: true,
       };
     }
     if (fallbackVersion !== undefined) {
@@ -342,7 +338,7 @@ export class OpenshellCliManager implements Disposable {
         const resolvedPath = await this.resolveFromPath(binaryBaseName);
         if (resolvedPath) {
           console.log(`[${binaryBaseName}] binary found in system PATH at ${resolvedPath}`);
-          return { path: resolvedPath, installationSource: 'external', foundOnPath: true };
+          return { path: resolvedPath, installationSource: 'external' };
         }
       } catch {
         // not on PATH

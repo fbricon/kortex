@@ -157,7 +157,7 @@ class TestAgentWorkspaceManager extends AgentWorkspaceManager {
 let manager: TestAgentWorkspaceManager;
 
 const remoteAccessConnectionRegistry = {
-  canConnect: vi.fn().mockReturnValue(false),
+  isAvailable: vi.fn().mockReturnValue(false),
   getConnection: vi.fn(),
 } as unknown as RemoteAccessConnectionRegistry;
 
@@ -2760,7 +2760,7 @@ describe('agent session lifecycle', () => {
           enable: vi.fn().mockResolvedValue(undefined),
           disable: vi.fn(),
         };
-        vi.mocked(remoteAccessConnectionRegistry.canConnect).mockReturnValue(true);
+        vi.mocked(remoteAccessConnectionRegistry.isAvailable).mockReturnValue(true);
         vi.mocked(remoteAccessConnectionRegistry.getConnection).mockReturnValue(connection);
         vi.mocked(sandboxPolicyContributorRegistry.collect).mockReturnValue({
           filesystem: { readOnly: ['/opt/tools'], readWrite: ['/dev/pts'] },
@@ -2809,7 +2809,7 @@ describe('agent session lifecycle', () => {
       });
 
       test('reads no contribution and enables nothing when the connection is unavailable', async () => {
-        vi.mocked(remoteAccessConnectionRegistry.canConnect).mockReturnValue(false);
+        vi.mocked(remoteAccessConnectionRegistry.isAvailable).mockReturnValue(false);
 
         await manager.create(remoteOptions);
 
