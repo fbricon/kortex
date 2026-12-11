@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ***********************************************************************/
 
-import type { RemoteAccessConnection } from '@openkaiden/api';
+import type { Disposable, RemoteAccessConnection } from '@openkaiden/api';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { IPCHandle } from '/@/plugin/api.js';
@@ -82,6 +82,57 @@ describe('registerConnection', () => {
 
     expect(registry.listConnections()).toStrictEqual([]);
     expect(apiSender.send).toHaveBeenCalledTimes(2);
+  });
+
+  test('refreshes the details when the connection reports an external change', () => {
+    let fire: (() => void) | undefined;
+    registry.registerConnection(
+      EXTENSION_ID,
+      createConnection({
+        onDidChange: (listener): Disposable => {
+          fire = (): void => listener();
+          return { dispose: vi.fn() };
+        },
+      }),
+    );
+    expect(apiSender.send).toHaveBeenCalledTimes(1);
+
+    fire?.();
+
+    expect(apiSender.send).toHaveBeenCalledTimes(2);
+    expect(apiSender.send).toHaveBeenLastCalledWith('remote-access-update');
+  });
+
+  test('disposes the change subscription with the registration', () => {
+    const dispose = vi.fn();
+    const connection = createConnection({
+      onDidChange: () => ({ dispose }),
+    });
+
+    registry.registerConnection(EXTENSION_ID, connection).dispose();
+
+    expect(dispose).toHaveBeenCalledOnce();
+  });
+
+  test('ignores a change reported by a replaced connection', () => {
+    let fire: (() => void) | undefined;
+    registry
+      .registerConnection(
+        EXTENSION_ID,
+        createConnection({
+          onDidChange: (listener): Disposable => {
+            fire = (): void => listener();
+            return { dispose: vi.fn() };
+          },
+        }),
+      )
+      .dispose();
+    registry.registerConnection(EXTENSION_ID, createConnection());
+    const sends = vi.mocked(apiSender.send).mock.calls.length;
+
+    fire?.();
+
+    expect(apiSender.send).toHaveBeenCalledTimes(sends);
   });
 
   test('unregisterConnection removes the connection', () => {

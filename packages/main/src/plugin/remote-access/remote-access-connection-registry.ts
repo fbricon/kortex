@@ -85,11 +85,20 @@ export class RemoteAccessConnectionRegistry {
       );
     }
 
-    this.registered = { extensionId, connection };
+    const registration: RegisteredConnection = { extensionId, connection };
+    this.registered = registration;
+    // A connection reports external changes (its CLI disappearing, its configuration edited); the
+    // details must refresh even though no operation ran. A stale registration cannot fire this.
+    const subscription = connection.onDidChange?.(() => {
+      if (this.registered === registration) {
+        this.fireUpdate();
+      }
+    });
     this.fireUpdate();
 
     return Disposable.create(() => {
-      if (this.registered?.connection !== connection) {
+      subscription?.dispose();
+      if (this.registered !== registration) {
         return;
       }
       this.registered = undefined;

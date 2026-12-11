@@ -5684,6 +5684,12 @@ declare module '@openkaiden/api' {
     readonly id: string;
     /** Whether the connection can act right now, for example when its CLI is resolvable. Gates enabling only. */
     available(): boolean;
+    /**
+     * Reports a change that did not come from an operation, such as the CLI disappearing or the
+     * configuration being edited. Core re-reads state and availability when it fires.
+     * Defaults to `undefined`: core only refreshes after its own calls.
+     */
+    readonly onDidChange?: Event<void>;
     /** Reads the state shown in the sandbox details. Rejects when remote access is configured but cannot be trusted. */
     getState(context: SandboxRemoteAccessContext): Promise<RemoteAccessState>;
     /** Writes or repairs remote access for the sandbox. Idempotent; never restarts, recreates or modifies the sandbox. */
